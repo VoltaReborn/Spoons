@@ -1,0 +1,4 @@
+*.html text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.webmanifest text eol=lf

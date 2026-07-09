@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Spoons - Card Game</title>
+<meta name="theme-color" content="#0a5a3c" />
+<meta name="description" content="Spoons - a mobile card game PWA." />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Spoons" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<style>
+:root{
+  --felt:#0a5a3c;--felt-deep:#084a33;--custom-card-back:#1e4e8c;--custom-card-image:linear-gradient(180deg,#222,#111);
+  --panel:rgba(7,15,18,.78);--panel2:rgba(255,255,255,.075);--line:rgba(255,255,255,.16);--text:#f7fbff;--muted:#a9bac4;
+  --gold:#f0ca68;--danger:#ff6464;--blue:#7ee1ff;--card-face-light:#f8f8f3;--card-face-dark:#22282e;
+  --black-suit-light:#151719;--red-suit-light:#c92d2d;--black-suit-dark:#edf3f6;--red-suit-dark:#ff7373;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--boardMax:430px;--side-gap:max(0px,calc((100vw - var(--boardMax))/2));
+  --cardW:48px;--cardH:68px;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:radial-gradient(circle at 50% 0%,rgba(255,255,255,.08),transparent 34%),#041612;color:var(--text);touch-action:manipulation}button,input,select{font:inherit}button{cursor:pointer}body.face-light{--face-bg:var(--card-face-light);--black-suit:var(--black-suit-light);--red-suit:var(--red-suit-light);--face-border:rgba(255,255,255,.62)}body.face-dark{--face-bg:var(--card-face-dark);--black-suit:var(--black-suit-dark);--red-suit:var(--red-suit-dark);--face-border:rgba(255,255,255,.18)}
+*{scrollbar-width:thin;scrollbar-color:rgba(240,202,104,.78) rgba(7,14,18,.72)}*::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-track{background:rgba(7,14,18,.72);border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(240,202,104,.94),rgba(166,125,39,.94));border-radius:999px;border:2px solid rgba(7,14,18,.86);box-shadow:inset 0 1px 0 rgba(255,255,255,.26)}
+.app{position:fixed;inset:0;margin:auto;width:min(100vw,var(--boardMax));height:100dvh;overflow:hidden;background:radial-gradient(circle at 50% -10%,rgba(255,255,255,.12),transparent 28%),radial-gradient(circle at 0 100%,rgba(46,255,191,.08),transparent 35%),linear-gradient(145deg,rgba(0,0,0,.3),transparent 45%),var(--felt);transition:background 180ms ease;box-shadow:0 0 0 1px rgba(255,255,255,.05),0 0 42px rgba(0,0,0,.58)}
+.game{position:absolute;inset:0;padding:calc(6px + var(--safe-top)) 6px calc(6px + var(--safe-bottom));display:grid;grid-template-rows:minmax(0,1fr) clamp(136px,27dvh,198px);gap:6px}.table{position:relative;min-height:0;border:1px solid var(--line);border-radius:19px;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.09),transparent 35%),radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.35)),rgba(0,0,0,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.28);overflow:hidden}.table::after{content:"";position:absolute;inset:58px 34px 72px;border:1px dashed rgba(255,255,255,.13);border-radius:50%;pointer-events:none}
+.topHud{position:absolute;z-index:18;left:8px;right:32px;top:8px;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;pointer-events:none}.infoChip{border-radius:999px;background:rgba(0,0,0,.46);border:1px solid rgba(255,255,255,.16);padding:3px 7px;font-size:.61rem;font-weight:1000;color:#ecf7fb}.infoChip.gold{color:#171100;background:var(--gold);border-color:rgba(255,255,255,.38)}.infoChip.red{color:white;background:rgba(176,24,24,.86);border-color:rgba(255,255,255,.2)}
+.seatLayer{position:absolute;inset:0;z-index:8;pointer-events:none}.seat{position:absolute;z-index:8;width:112px;min-height:94px;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:3px;transition:left 220ms ease,top 220ms ease,filter 180ms ease;pointer-events:none}.seat.current .seatCards{box-shadow:0 0 0 3px rgba(240,202,104,.18),0 0 18px rgba(240,202,104,.22)}.seat.dealer .seatName::after{content:"D";margin-left:4px;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:999px;background:var(--gold);color:#171100;font-size:.54rem;font-weight:1000}.seat.eliminated{opacity:.4;filter:grayscale(.7)}.seatName{max-width:150px;min-height:24px;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:999px;padding:3px 6px 3px 8px;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.15);font-size:.72rem;font-weight:1000;color:#f8fcff;box-shadow:0 2px 6px rgba(0,0,0,.2)}.seatNameText{min-width:0;overflow:hidden;text-overflow:ellipsis}.letterPill,.queuePill{display:inline-flex;align-items:center;justify-content:center;min-width:32px;border-radius:999px;border:1px solid rgba(240,202,104,.24);background:rgba(0,0,0,.42);color:var(--gold);padding:2px 6px;font-size:.58rem;font-weight:1000;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.28)}.queuePill{color:#dcebf1;border-color:rgba(255,255,255,.14)}.seatCards{display:flex;align-items:center;justify-content:center;gap:0;width:104px;min-height:58px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);padding:6px}.seatCards .card,.seatCards .backCard{--card-w:34px;--card-h:48px;margin-left:-19px}.seatCards .card:first-child,.seatCards .backCard:first-child{margin-left:0}.seatCards.revealedCards{width:132px;min-height:74px;padding:6px}.seatCards.revealedCards .card{--card-w:44px;--card-h:62px;margin-left:-13px}.seatCards.revealedCards .card:first-child{margin-left:0}.seatPile{position:absolute;right:4px;bottom:2px;display:grid;place-items:center}.seatPile .backCard{--card-w:24px;--card-h:34px;opacity:.92}.seatPileCount{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:.48rem;font-weight:1000;color:#fff7d2;text-shadow:0 1px 3px #000}.pos-bottom{left:50%;top:84%}.pos-top{left:50%;top:16%}.pos-left{left:18%;top:50%}.pos-right{left:82%;top:50%}.pos-leftLow{left:18%;top:68%}.pos-leftHigh{left:18%;top:31%}.pos-rightLow{left:82%;top:68%}.pos-rightHigh{left:82%;top:31%}
+.passPileLayer{position:absolute;inset:0;z-index:9;pointer-events:none}.passPile{position:absolute;display:grid;place-items:center;gap:2px;transform:translate(-50%,-50%);pointer-events:none;border:0;background:transparent;padding:0;color:var(--text)}.passPile.humanDrawable{pointer-events:auto}.passPile .backCard{--card-w:34px;--card-h:48px;opacity:.96;filter:drop-shadow(0 4px 7px rgba(0,0,0,.34))}.passPile.humanDrawable .backCard{--card-w:44px;--card-h:62px;outline:2px solid rgba(240,202,104,.72);outline-offset:3px;box-shadow:0 0 0 2px rgba(240,202,104,.13),0 0 12px rgba(240,202,104,.24),0 4px 9px rgba(0,0,0,.36)}.passPile.empty .backCard{opacity:.22;filter:grayscale(1)}.passPileLabel{font-size:.47rem;font-weight:1000;letter-spacing:.06em;text-transform:uppercase;color:#fff7d2;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:1px 5px;white-space:nowrap}.passPileCount{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:.58rem;font-weight:1000;color:#fff7d2;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.36);border-radius:999px;padding:1px 5px}.seat.human.boardHidden{display:none}.seatPile{display:none!important}
+.centerArea{position:absolute;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;gap:8px;pointer-events:none}.deckHub{position:absolute;z-index:13;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;gap:3px;pointer-events:none;transition:left 220ms ease,top 220ms ease}.deckHub .backCard{--card-w:38px;--card-h:54px}.deckLabel{font-size:.52rem;font-weight:1000;color:#fff7d2;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.46);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:2px 6px}.spoonCluster{position:relative;width:186px;height:96px;display:block;pointer-events:auto}.spoon{position:absolute;left:50%;top:50%;width:26px;height:82px;border:0;background:transparent;padding:0;margin:0;transform-origin:50% 50%;opacity:1;transition:opacity 170ms ease,transform 170ms ease,filter 170ms ease;filter:drop-shadow(0 6px 7px rgba(0,0,0,.38));touch-action:manipulation}.spoon::before{content:"";position:absolute;left:50%;top:5px;width:23px;height:33px;transform:translateX(-50%);border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.95),rgba(255,255,255,.52) 31%,rgba(166,176,185,.98) 67%,rgba(107,119,129,.98));box-shadow:inset 0 1px 2px rgba(255,255,255,.8),inset 0 -4px 8px rgba(0,0,0,.2)}.spoon::after{content:"";position:absolute;left:50%;top:33px;width:8px;height:52px;transform:translateX(-50%);border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.82),rgba(189,197,204,.98),rgba(92,102,111,.94));box-shadow:inset 0 1px 1px rgba(255,255,255,.8),0 1px 2px rgba(0,0,0,.24)}.spoon.taken{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.34)!important}.spoon.obvious{filter:drop-shadow(0 0 12px rgba(255,255,255,.42)) drop-shadow(0 6px 7px rgba(0,0,0,.38))}.spoon.invalid{animation:spoonShake 210ms ease both}.spoonCueFlight{position:fixed;z-index:7900;pointer-events:none}.spoonCueFlight .spoon{position:relative;left:auto;top:auto;transform:none!important}.phaseBanner{position:absolute;z-index:20;left:50%;bottom:8px;transform:translateX(-50%);min-height:30px;max-width:92%;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px 10px;border-radius:999px;background:rgba(7,12,16,.72);border:1px solid rgba(255,255,255,.14);box-shadow:0 7px 18px rgba(0,0,0,.24);font-size:.7rem;font-weight:1000;color:#fff7d2;pointer-events:none}.phaseBanner.hidden{display:none}
+.card,.backCard{width:var(--card-w,var(--cardW));height:var(--card-h,var(--cardH));border-radius:clamp(5px,calc(var(--card-w,48px)*.14),10px);position:relative;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.32);user-select:none}.card{border:1px solid var(--face-border);background:var(--face-bg);color:var(--black-suit);display:grid;place-items:center}.card[data-suit="♦"],.card[data-suit="♥"]{color:var(--red-suit)}.card.watchPeek{opacity:.72;filter:saturate(.72) contrast(.96) brightness(.98);box-shadow:0 2px 6px rgba(0,0,0,.32),inset 0 0 0 999px rgba(12,22,28,.18),inset 0 1px 0 rgba(255,255,255,.32)}.card.watchPeek::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,0) 42%,rgba(0,0,0,.08));pointer-events:none}.card.revealedFlash{animation:flipIn .42s cubic-bezier(.2,.78,.18,1) both}.card.fourKindGlow{outline:2px solid rgba(240,202,104,.86);outline-offset:-2px;box-shadow:0 0 0 2px rgba(240,202,104,.14),0 0 16px rgba(240,202,104,.26),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.32)}.card.loserGlow{outline:2px solid rgba(255,87,87,.88);outline-offset:-2px;box-shadow:0 0 0 2px rgba(255,87,87,.12),0 0 15px rgba(255,87,87,.22),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.32)}.cardCenter{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);font-size:calc(var(--card-w,48px)*.56);font-weight:1000;letter-spacing:-.075em;line-height:1;text-align:center;text-shadow:0 1px 0 rgba(255,255,255,.22)}.card[data-rank="10"] .cardCenter{font-size:calc(var(--card-w,48px)*.5)}.suitLine{position:absolute;left:50%;top:calc(50% + var(--card-h,68px)*.18);transform:translateX(-50%);font-size:calc(var(--card-w,48px)*.31);font-weight:1000;line-height:1}.cornerIndex{position:absolute;top:3px;left:4px;display:flex;flex-direction:column;line-height:.86}.cornerRank{font-size:calc(var(--card-w,48px)*.22);font-weight:1000;letter-spacing:-.06em}.cornerSuit{font-size:calc(var(--card-w,48px)*.18);font-weight:1000}.backCard{border:1px solid rgba(255,255,255,.22);background-color:#1b3d83;background-image:radial-gradient(circle at 50% 50%,rgba(255,255,255,.22) 0 2px,transparent 3px),linear-gradient(135deg,rgba(255,255,255,.22) 25%,transparent 25% 50%,rgba(255,255,255,.22) 50% 75%,transparent 75%);background-size:12px 12px,14px 14px}.emptyBack{opacity:.24;filter:grayscale(1);border-style:dashed;background:rgba(255,255,255,.06)!important;background-image:none!important}.backCard[data-count]::after{content:attr(data-count);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:.72rem;font-weight:1000;color:#fff7d2;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.38);border-radius:999px;padding:2px 6px}
+.backCard:not([data-count])::after{content:"";position:absolute;inset:7px;border:1px solid rgba(255,255,255,.25);border-radius:inherit;pointer-events:none}body[data-cardback="classic"] .backCard{background:linear-gradient(180deg,#1e4e8c,#153a68);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18)}body[data-cardback="blueflame"] .backCard{background:radial-gradient(120px 90px at 50% 110%,rgba(255,255,255,.15),transparent 60%),radial-gradient(80px 60px at 50% -10%,rgba(255,255,255,.08),transparent 60%),conic-gradient(from 200deg at 60% 40%,#2b6cb0,#1d4f91,#133a73,#1d4f91,#2b6cb0);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18)}body[data-cardback="wave"] .backCard{background:linear-gradient(135deg,#1f6db1 0%,#165792 50%,#124b80 100%),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.12) 0 2px,transparent 3px 6px);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18)}body[data-cardback="solid-blue"] .backCard{background:linear-gradient(180deg,#1e4e8c,#153a68);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="solid-red"] .backCard{background:linear-gradient(180deg,#b11f1f,#7e1515);border-color:#6e0f0f;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="solid-black"] .backCard{background:linear-gradient(180deg,#222,#111);border-color:#000;box-shadow:0 2px 5px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.10)}body[data-cardback="solid-green"] .backCard{background:linear-gradient(180deg,#156f4a,#0f5437);border-color:#0a3b28;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-red-blue"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#1e4e8c,#b11f1f);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-blue-black"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#1e4e8c,#111,#1e4e8c);border-color:#0e3a74;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-red-black"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#111,#b11f1f);border-color:#6e0f0f;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-red-green"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#156f4a,#b11f1f);border-color:#0a3b28;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-green-black"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#156f4a,#111,#156f4a);border-color:#0a3b28;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="mix-green-blue"] .backCard{background:conic-gradient(from 0deg at 50% 50%,#156f4a,#1e4e8c,#156f4a);border-color:#0a3b28;box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="custom-solid"] .backCard{background:linear-gradient(180deg,var(--custom-card-back),color-mix(in srgb,var(--custom-card-back) 62%,black));border-color:color-mix(in srgb,var(--custom-card-back) 62%,black);box-shadow:0 2px 5px rgba(0,0,0,.33),inset 0 0 0 2px rgba(255,255,255,.12)}body[data-cardback="custom-image"] .backCard{background:var(--custom-card-image);background-size:cover;background-position:center;border-color:rgba(255,255,255,.22)}body[data-cardback="custom-image"] .backCard:not([data-count])::after{background:linear-gradient(135deg,rgba(255,255,255,.16),transparent 38%,rgba(0,0,0,.18));border-color:rgba(255,255,255,.24)}
+.humanPanel{position:relative;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.16)),var(--panel);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.28);overflow:hidden;padding:24px 7px 7px}.panelBadge{position:absolute;left:8px;top:5px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.16);font-size:.56rem;letter-spacing:.08em;text-transform:uppercase;font-weight:1000;color:#eef7fb;z-index:3}.handMeta{position:absolute;right:8px;top:5px;color:var(--muted);font-size:.58rem;font-weight:900;z-index:3}.humanContent{height:100%;display:grid;grid-template-columns:55px minmax(0,1fr) 76px;gap:7px;align-items:center}.drawArea,.outArea{display:grid;place-items:center;gap:4px;align-self:stretch;align-content:center}.outArea{grid-column:1;grid-row:1}.drawArea{grid-column:3;grid-row:1}.humanHandWrap{grid-column:2;grid-row:1}.drawBtn,.outPile{border:0;background:transparent;padding:0;display:grid;place-items:center;position:relative}.drawBtn .backCard,.outPile .backCard{--card-w:48px;--card-h:68px}.drawBtn:not(:disabled) .backCard{outline:2px solid rgba(240,202,104,.74);outline-offset:3px;box-shadow:0 0 0 2px rgba(240,202,104,.15),0 0 14px rgba(240,202,104,.26),0 3px 9px rgba(0,0,0,.36)}.drawBtn:disabled{cursor:default}.pileLabel{font-size:.52rem;font-weight:1000;letter-spacing:.06em;text-transform:uppercase;color:#fff7d2;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.46);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:2px 6px;white-space:nowrap}.humanHandWrap{min-width:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}.humanHand{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0}.humanHand .card{--card-w:clamp(43px,13.6vw,58px);--card-h:calc(var(--card-w)*1.416);cursor:pointer;transition:transform 110ms ease,box-shadow 110ms ease}.humanHand.canDiscard .card:hover,.humanHand.canDiscard .card:active{outline:2px solid rgba(240,202,104,.68);outline-offset:-2px;box-shadow:0 0 0 2px rgba(240,202,104,.16),0 5px 11px rgba(0,0,0,.38)}.humanHand .card.pendingCard{outline:2px solid rgba(126,225,255,.9);outline-offset:-2px}.humanPanel.disabled .humanContent{opacity:.6}.humanPanel.disabled .drawBtn,.humanPanel.disabled .humanHand .card{pointer-events:none}
+.watchControls{position:absolute;z-index:25;left:50%;top:calc(50% - 126px);transform:translateX(-50%);display:none;gap:7px;padding:6px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(7,14,18,.76);box-shadow:0 8px 20px rgba(0,0,0,.32);backdrop-filter:blur(4px)}.watchControls.open{display:flex}.miniBtn{border:1px solid rgba(255,255,255,.16);color:#fff;background:rgba(255,255,255,.08);border-radius:10px;font-weight:900;min-height:30px;padding:5px 10px;font-size:.74rem;white-space:nowrap}.watchControls #fastForwardBtn{min-width:42px;font-size:1rem;line-height:1;display:grid;place-items:center}.ffIcon{position:relative;display:block;width:20px;height:14px}.ffIcon::before,.ffIcon::after{content:"";position:absolute;top:50%;transform:translateY(-50%);width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:8px solid var(--gold);filter:drop-shadow(0 1px 2px rgba(0,0,0,.48))}.ffIcon::before{left:1px}.ffIcon::after{left:10px}.watchControls .miniBtn.active .ffIcon::before,.watchControls .miniBtn.active .ffIcon::after{border-left-color:#171100;filter:none}.watchControls .miniBtn.active{color:#171100;background:linear-gradient(180deg,rgba(240,202,104,.98),rgba(217,174,72,.98));border-color:rgba(255,255,255,.42)}
+.revealControls{position:absolute;z-index:26;left:50%;top:auto;bottom:12px;transform:translateX(-50%);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(92%,340px);pointer-events:auto}.revealControls.hidden{display:none}.revealControls button,.handStartControls button{min-height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.16);padding:7px 13px;font-size:.78rem;font-weight:1000}.handStartControls{position:absolute;z-index:27;left:50%;bottom:12px;transform:translateX(-50%);display:flex;justify-content:center;width:min(92%,340px);pointer-events:auto}.handStartControls.hidden{display:none}.primaryBtn,.ghostBtn{border:1px solid rgba(255,255,255,.16);border-radius:10px;font-weight:900;min-height:44px;padding:10px 12px}.primaryBtn{background:linear-gradient(180deg,rgba(240,202,104,1),rgba(217,174,72,1));color:#171100;border-color:rgba(255,255,255,.4);box-shadow:0 6px 16px rgba(0,0,0,.28)}.ghostBtn{background:rgba(255,255,255,.08);color:#fff}.primaryBtn:disabled,.ghostBtn:disabled{opacity:.45}
+.motionLayer{position:fixed;inset:0;z-index:7600;pointer-events:none}.flightCard{position:fixed;z-index:7600;left:0;top:0;margin:0;pointer-events:none;will-change:transform,width,height,opacity;transition:transform 360ms cubic-bezier(.18,.86,.22,1),width 360ms cubic-bezier(.18,.86,.22,1),height 360ms cubic-bezier(.18,.86,.22,1),opacity 180ms ease;transform-origin:center center}.flightCard.fast{transition-duration:110ms}.flightShell{position:relative;width:100%;height:100%;transition:transform 140ms ease;transform-style:preserve-3d}.flightCard .card,.flightCard .backCard{--card-w:var(--flight-card-w,48px);--card-h:var(--flight-card-h,68px);width:100%;height:100%;margin:0;position:absolute;inset:0;backface-visibility:hidden}.drawer{position:fixed;z-index:8000;top:0;right:var(--side-gap);height:100dvh;width:min(88vw,390px);padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);transform:translateX(100%);transition:transform 180ms ease;pointer-events:none}.drawer.open{transform:translateX(0);pointer-events:auto}.drawer:not(.open):not(.dragging) .drawerBody{visibility:hidden;opacity:0;pointer-events:none}.drawer.open .drawerBody,.drawer.dragging .drawerBody{visibility:visible;opacity:1}.drawerTab{position:absolute;left:-24px;top:calc(62dvh - 32px);width:24px;height:64px;border:1px solid rgba(255,255,255,.22);border-right:0;border-radius:12px 0 0 12px;background:rgba(7,14,18,.94);color:var(--gold);display:grid;place-items:center;font-size:1rem;font-weight:1000;box-shadow:-3px 4px 14px rgba(0,0,0,.35);pointer-events:auto}.drawer.open .drawerTab span{transform:rotate(180deg)}body.splashing .drawerTab{display:none}.drawerBody{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid rgba(255,255,255,.18);background:linear-gradient(180deg,rgba(20,31,39,.98),rgba(6,10,13,.98));box-shadow:-12px 0 28px rgba(0,0,0,.46)}.drawerHead{padding:10px 11px 7px;border-bottom:1px solid rgba(255,255,255,.13);display:flex;justify-content:space-between;align-items:center;gap:8px}.drawerTitle{font-weight:1000;font-size:1rem}.drawerSub{color:var(--muted);font-weight:800}.drawerContent{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:9px 10px 14px}.closeDrawer,.backBtn,.drawerMenuBtn,.segBtn{border:1px solid rgba(255,255,255,.16);color:#fff;background:rgba(255,255,255,.08);border-radius:10px;font-weight:900}.closeDrawer{width:34px;height:30px;display:grid;place-items:center;font-size:1.08rem}.drawerMenuBtn{width:100%;min-height:48px;text-align:left;padding:10px 11px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.055));display:flex;justify-content:space-between;align-items:center;font-size:.95rem;margin-bottom:7px}.drawerMenuBtn small{color:var(--muted);font-size:.72rem}.drawerHome{min-height:100%;display:flex;flex-direction:column}.drawerHome.hidden,.subpage{display:none}.subpage.active{display:block}.subTop{display:flex;align-items:center;gap:8px;margin-bottom:8px;position:sticky;top:-1px;z-index:4;padding:0 0 7px;background:linear-gradient(180deg,rgba(20,31,39,.99),rgba(20,31,39,.92))}.backBtn{width:34px;height:30px;color:var(--gold)}.subTitle{font-weight:1000}.sectionBox{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:9px;background:rgba(255,255,255,.055);margin-bottom:9px}.sectionBox h3{margin:0 0 7px;font-size:.8rem;color:var(--gold);text-transform:uppercase;letter-spacing:.07em}.sectionBox p,.sectionBox li{color:#d9e5ea;font-size:.78rem;line-height:1.28}.sectionBox ul,.sectionBox ol{margin:.4rem 0 .3rem 1.1rem;padding:0}.controlRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}.controlRow:first-of-type{border-top:0}.controlRow label,.controlLabel{font-size:.78rem;font-weight:900}.controlRow select,.controlRow input{max-width:54%;min-height:30px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#111a20;color:#fff;padding:3px 7px;font-weight:800}.toggle{width:46px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.17);background:rgba(255,255,255,.1);position:relative;flex:0 0 auto}.toggle::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:999px;background:#d7e2e8;transition:transform 120ms ease,background 120ms ease}.toggle.on{background:rgba(240,202,104,.28);border-color:rgba(240,202,104,.7)}.toggle.on::after{transform:translateX(20px);background:var(--gold)}.segmented{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.segBtn{min-height:28px;padding:4px 8px;font-size:.74rem;background:rgba(255,255,255,.07)}.segBtn.active{background:rgba(240,202,104,.25);border-color:rgba(240,202,104,.65)}.settingsTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:9px}.settingsTabBtn{min-height:34px;border:1px solid rgba(255,255,255,.15);border-radius:11px;background:rgba(255,255,255,.065);color:#e9f4f8;font-size:.78rem;font-weight:1000}.settingsTabBtn.active{color:#171100;background:linear-gradient(180deg,rgba(240,202,104,.98),rgba(240,202,104,.78));border-color:rgba(255,255,255,.36)}.settingsTabPanel{display:none}.settingsTabPanel.active{display:block}.feltPresetGrid{display:grid;grid-template-columns:repeat(6,30px);gap:6px;justify-content:end}.feltChip{width:30px;height:30px;border-radius:999px;border:2px solid rgba(255,255,255,.24);box-shadow:0 2px 6px rgba(0,0,0,.34)}.feltChip.active{outline:2px solid var(--gold);outline-offset:2px}.backGallery{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.backChoice{min-height:58px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.055);display:grid;place-items:center;gap:3px;color:#dfeef3;font-size:.58rem;font-weight:1000;padding:5px}.backChoice.active{border-color:rgba(240,202,104,.68);box-shadow:0 0 0 2px rgba(240,202,104,.12)}.backChoice .backCard{--card-w:28px;--card-h:40px}.cardBackThumb{width:28px;height:40px;border-radius:6px;border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 0 0 2px rgba(255,255,255,.10),0 2px 6px rgba(0,0,0,.34)}.cardBackThumb[data-style="classic"],.cardBackThumb[data-style="solid-blue"]{background:linear-gradient(180deg,#1e4e8c,#153a68)}.cardBackThumb[data-style="blueflame"]{background:radial-gradient(35px 26px at 50% 108%,rgba(255,255,255,.16),transparent 60%),conic-gradient(from 200deg at 60% 40%,#2b6cb0,#1d4f91,#133a73,#1d4f91,#2b6cb0)}.cardBackThumb[data-style="wave"]{background:linear-gradient(135deg,#1f6db1 0%,#165792 50%,#124b80 100%),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.12) 0 2px,transparent 3px 6px)}.cardBackThumb[data-style="solid-red"]{background:linear-gradient(180deg,#b11f1f,#7e1515)}.cardBackThumb[data-style="solid-black"]{background:linear-gradient(180deg,#222,#111)}.cardBackThumb[data-style="solid-green"]{background:linear-gradient(180deg,#156f4a,#0f5437)}.cardBackThumb[data-style="mix-red-blue"]{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#1e4e8c,#b11f1f)}.cardBackThumb[data-style="mix-blue-black"]{background:conic-gradient(from 0deg at 50% 50%,#1e4e8c,#111,#1e4e8c)}.cardBackThumb[data-style="mix-red-black"]{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#111,#b11f1f)}.cardBackThumb[data-style="mix-red-green"]{background:conic-gradient(from 0deg at 50% 50%,#b11f1f,#156f4a,#b11f1f)}.cardBackThumb[data-style="mix-green-black"]{background:conic-gradient(from 0deg at 50% 50%,#156f4a,#111,#156f4a)}.cardBackThumb[data-style="mix-green-blue"]{background:conic-gradient(from 0deg at 50% 50%,#156f4a,#1e4e8c,#156f4a)}.cardBackThumb[data-style="custom-solid"]{background:linear-gradient(180deg,var(--custom-card-back),color-mix(in srgb,var(--custom-card-back) 62%,black))}.cardBackThumb[data-style="custom-image"]{background:var(--custom-card-image);background-size:cover;background-position:center}.smallHelp{font-size:.72rem!important;color:var(--muted)!important;line-height:1.24!important;margin:4px 0 0!important}.scoreRow{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;margin-bottom:8px;background:rgba(255,255,255,.045);display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.rankNum{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;background:rgba(240,202,104,.18);color:var(--gold);font-weight:1000}.rankName{font-weight:1000}.rankPts{font-weight:1000;color:var(--gold)}.drawerInlineUpdate{margin-top:auto;overflow:hidden;transition:max-height 180ms ease,opacity 140ms ease;max-height:240px;opacity:1}.drawerInlineUpdate.collapsed{max-height:0;opacity:0;pointer-events:none}.drawerFooterTools{padding:8px 2px 0;display:flex;justify-content:center}.drawerVersionBadge{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:54px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.34);border:1px solid rgba(240,202,104,.28);color:var(--gold);font-size:.68rem;font-weight:1000;letter-spacing:.08em;line-height:1}.versionUpdateDot{width:7px;height:7px;border-radius:50%;background:#7ee1ff;display:none;box-shadow:0 0 10px rgba(126,225,255,.7)}.drawerVersionBadge.update .versionUpdateDot{display:block}.updateBtnGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.updateFresh{color:#9effbf!important}.updateStale{color:#9eeaff!important}
+.splash{position:fixed;z-index:9000;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 5%,rgba(255,255,255,.12),transparent 36%),linear-gradient(145deg,var(--felt),#041612 78%);padding:calc(20px + var(--safe-top)) 18px calc(20px + var(--safe-bottom));transform-origin:left center}.splash.exit{animation:splashTurn .45s cubic-bezier(.2,.78,.18,1) forwards}.splashCard{width:min(92vw,380px);border:1px solid rgba(255,255,255,.18);border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(0,0,0,.16)),rgba(7,14,18,.74);box-shadow:0 18px 48px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.11);padding:22px 18px}.logo{display:grid;place-items:center;margin-bottom:18px}.splashIcon{width:min(46vw,172px);height:min(46vw,172px);display:block;border-radius:24%;object-fit:cover;filter:drop-shadow(0 14px 24px rgba(0,0,0,.42));user-select:none;-webkit-user-drag:none}.splashGameTitle{font-size:2.1rem;font-weight:1000;letter-spacing:-.08em;text-align:center;margin:0 0 4px}.tagline{text-align:center;color:#dce9ee;font-weight:850;margin:4px 0 17px;font-size:.85rem}.splashActions{display:grid;gap:8px}.splash.hidden{display:none!important}.splashTransitionClone{position:fixed!important;z-index:9800!important;inset:0!important;display:grid!important;place-items:center!important;pointer-events:none!important;transform-origin:50% 50%!important;transform-style:preserve-3d!important;-webkit-transform-style:preserve-3d!important;backface-visibility:hidden!important;-webkit-backface-visibility:hidden!important;will-change:transform!important}
+.modalOverlay{position:fixed;inset:0;z-index:9500;display:none;background:rgba(0,0,0,.62);padding:calc(16px + var(--safe-top)) 12px calc(16px + var(--safe-bottom));place-items:center}.modalOverlay.open{display:grid}.modalCard{width:min(94vw,390px);max-height:88dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:17px;border:1px solid rgba(255,255,255,.18);background:#101820;box-shadow:0 16px 50px rgba(0,0,0,.55)}.modalHead{display:flex;justify-content:space-between;align-items:center;padding:11px;border-bottom:1px solid rgba(255,255,255,.11)}.modalHead strong{color:var(--gold)}.modalBody{min-height:0;overflow-y:auto;padding:10px}.modalFoot{padding:10px;border-top:1px solid rgba(255,255,255,.11);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.toast{position:fixed;z-index:7900;left:50%;bottom:calc(16px + var(--safe-bottom));transform:translateX(-50%) translateY(24px);max-width:min(92vw,390px);padding:9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(7,12,16,.95);color:#fff7d2;font-size:.78rem;font-weight:900;box-shadow:0 10px 26px rgba(0,0,0,.42);opacity:0;pointer-events:none}.toast.show{animation:toastIn .28s cubic-bezier(.16,.78,.18,1) forwards}.updateToast{position:fixed;z-index:9700;left:50%;bottom:calc(13px + var(--safe-bottom));transform:translateX(-50%);width:min(94vw,390px);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border-radius:16px;border:1px solid rgba(129,231,255,.38);background:linear-gradient(180deg,rgba(20,32,42,.98),rgba(7,12,17,.98));box-shadow:0 16px 38px rgba(0,0,0,.48),0 0 24px rgba(129,231,255,.14);color:#eefbff}.updateToast.hidden{display:none}.updateToastText{min-width:0}.updateToastText strong{display:block;color:#9eeaff;font-size:.77rem;font-weight:1000;letter-spacing:.06em;text-transform:uppercase}.updateToastText span{display:block;color:#e2eef3;font-size:.73rem;font-weight:850;line-height:1.18;margin-top:2px}.updateToastActions{display:flex;gap:6px;flex:0 0 auto}.updateToastActions button{min-height:31px;border-radius:999px;border:1px solid rgba(255,255,255,.18);padding:5px 8px;font-size:.68rem;font-weight:1000;color:#fff;background:rgba(255,255,255,.08)}.updateToastActions .updateNowBtn{background:linear-gradient(180deg,#9eeaff,#58c7f0);border-color:rgba(255,255,255,.48);color:#061016}.hidden{display:none!important}@keyframes splashTurn{0%{transform:perspective(900px) rotateY(0);opacity:1}60%{transform:perspective(900px) rotateY(-86deg);opacity:1}100%{transform:perspective(900px) rotateY(-92deg);opacity:0;visibility:hidden}}@keyframes flipIn{0%{transform:rotateY(88deg) scale(.96);filter:brightness(.85)}100%{transform:rotateY(0) scale(1);filter:brightness(1)}}@keyframes toastIn{0%{opacity:0;transform:translateX(-50%) translateY(24px)}18%,82%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(10px)}}@keyframes spoonShake{0%,100%{transform:translate(-50%,-50%) rotate(var(--r,0deg))}25%{transform:translate(calc(-50% - 5px),-50%) rotate(var(--r,0deg))}75%{transform:translate(calc(-50% + 5px),-50%) rotate(var(--r,0deg))}}
+@media (max-width:370px){.humanContent{grid-template-columns:62px minmax(0,1fr) 46px;gap:4px}.drawBtn .backCard,.outPile .backCard{--card-w:42px;--card-h:60px}.humanHand{gap:3px}.seat{width:104px}.spoonCluster{transform:scale(.92)}}
+</style>
+</head>
+<body class="face-light splashing" data-cardback="classic">
+<div class="app" id="app">
+  <main class="game" id="game">
+    <section class="table" id="table" aria-label="Spoons table">
+      <div class="topHud"><span class="infoChip gold" id="roundChip">Hand 1</span><span class="infoChip" id="dealerChip">Deck: You</span><span class="infoChip" id="statusChip">Ready</span></div>
+      <div class="seatLayer" id="seatLayer"></div>
+      <div class="passPileLayer" id="passPileLayer"></div>
+      <div class="centerArea"><div class="spoonCluster" id="spoonCluster" aria-label="Spoons"></div></div>
+      <div class="deckHub" id="deckHub"><div class="backCard" id="deckCard"></div><div class="deckLabel" id="deckLabel">Deck</div></div>
+      <div class="phaseBanner hidden" id="phaseBanner"></div>
+      <div class="watchControls" id="watchControls" aria-label="Watching controls"><button class="miniBtn" id="stopWatchingBtn" type="button">Home</button><button class="miniBtn" id="fastForwardBtn" type="button" aria-label="Fast Forward" aria-pressed="false"><span class="ffIcon" aria-hidden="true"></span></button></div>
+      <div class="handStartControls hidden" id="handStartControls"><button class="primaryBtn" id="startHandBtn" type="button">Start Hand</button></div><div class="revealControls hidden" id="revealControls"><button class="primaryBtn" id="continueHandBtn" type="button">Next Hand</button></div>
+    </section>
+    <section class="humanPanel" id="humanPanel" aria-label="Your hand">
+      <div class="panelBadge">Your Hand</div><div class="handMeta" id="handMeta">Draw, then discard</div>
+      <div class="humanContent">
+        <div class="drawArea"><button class="drawBtn" id="drawBtn" type="button" aria-label="Draw card"><div class="backCard" id="drawPileCard"></div></button><div class="pileLabel" id="drawPileLabel">Draw</div></div>
+        <div class="humanHandWrap"><div class="humanHand" id="humanHand"></div></div>
+        <div class="outArea"><div class="outPile" id="outPile"><div class="backCard emptyBack" id="outPileCard"></div></div><div class="pileLabel">Pass</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="motionLayer" id="motionLayer"></div>
+<aside class="drawer" id="drawer" aria-label="Game menu">
+  <button class="drawerTab" id="drawerTab" type="button" aria-label="Open menu"><span>‹</span></button>
+  <div class="drawerBody">
+    <header class="drawerHead"><div><div class="drawerTitle">Spoons</div><small class="drawerSub" id="drawerSub">Game menu</small></div><button class="closeDrawer" id="closeDrawer" type="button">×</button></header>
+    <div class="drawerContent">
+      <div class="drawerHome" id="drawerHome">
+        <nav>
+          <button class="drawerMenuBtn" id="newGameMenuBtn" type="button">Start New Game <small>fresh table</small></button>
+          <button class="drawerMenuBtn" data-settings-open="gameplay" type="button">Gameplay <small>AI + rules</small></button>
+          <button class="drawerMenuBtn" data-settings-open="appearance" type="button">Appearance <small>cards + table</small></button>
+          <button class="drawerMenuBtn" data-page="scoresPage" type="button">Letters <small>SPOONS progress</small></button>
+          <button class="drawerMenuBtn" data-page="rulesPage" type="button">Rules <small>how to play</small></button>
+        </nav>
+        <div class="drawerInlineUpdate collapsed" id="drawerInlineUpdate" aria-live="polite">
+          <div class="sectionBox updateMainBox"><h3>App update</h3><p id="updateStatusText">Spoons v1 is running.</p><div class="updateBtnGrid"><button class="primaryBtn" id="checkUpdateBtn" type="button">Check for update</button><button class="primaryBtn hidden" id="applyUpdateBtn" type="button">Apply update</button></div></div>
+        </div>
+        <div class="drawerFooterTools"><button class="drawerVersionBadge" id="versionPillBtn" type="button" aria-label="App update and version"><strong id="versionLabel">v1</strong><span class="versionUpdateDot" aria-hidden="true"></span></button></div>
+      </div>
+      <section class="subpage" id="settingsPage"><div class="subTop"><button class="backBtn" data-back type="button">‹</button><div class="subTitle" id="settingsPageTitle">Gameplay</div></div><div class="settingsTabs"><button class="settingsTabBtn active" data-tab="gameplay" type="button">Gameplay</button><button class="settingsTabBtn" data-tab="appearance" type="button">Appearance</button></div><div class="settingsTabPanel active" id="gameplaySettings"><div class="sectionBox"><h3>Gameplay</h3><div class="controlRow"><label for="aiCountSelect">AI players</label><select id="aiCountSelect"><option value="2">2 AI</option><option value="3">3 AI</option><option value="4">4 AI</option></select></div><div class="controlRow"><label for="difficultySelect">AI difficulty</label><select id="difficultySelect"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div><div class="controlRow"><div><div class="controlLabel">False grab penalty</div><p class="smallHelp">When on, an illegal first spoon grab gives only that player a letter.</p></div><button class="toggle" id="falsePenaltyToggle" type="button" aria-label="False grab penalty"></button></div><div class="controlRow"><label for="spoonCueSelect">Spoon cue</label><select id="spoonCueSelect"><option value="hidden">Hidden</option><option value="brief">Brief motion</option><option value="obvious">Obvious</option></select></div><div class="controlRow"><div><div class="controlLabel">Auto-sort hands</div><p class="smallHelp">Pairs and matching ranks stay grouped on the left.</p></div><button class="toggle" id="autoSortToggle" type="button" aria-label="Auto-sort hands"></button></div></div></div><div class="settingsTabPanel" id="appearanceSettings"><div class="sectionBox"><h3>Card faces</h3><div class="segmented"><button class="segBtn" data-face="light" type="button">Light</button><button class="segBtn" data-face="dark" type="button">Dark</button></div></div><div class="sectionBox"><h3>Card backs</h3><p class="smallHelp" id="cardBackSummary">Classic</p><div class="backGallery" id="backGallery"></div><div class="controlRow"><label for="customCardBack">Custom color</label><input id="customCardBack" type="color" value="#1e4e8c" /></div><div class="controlRow"><label for="customCardImage">Photo back</label><input id="customCardImage" type="file" accept="image/*" /></div></div><div class="sectionBox"><h3>Felt</h3><div class="feltPresetGrid" id="feltPresetGrid"></div><div class="controlRow"><label for="customFelt">Custom felt</label><input id="customFelt" type="color" value="#0a5a3c" /></div></div></div></section>
+      <section class="subpage" id="scoresPage"><div class="subTop"><button class="backBtn" data-back type="button">‹</button><div class="subTitle">Letters</div></div><div class="sectionBox"><h3>SPOONS</h3><div id="scoreList"></div></div></section>
+      <section class="subpage" id="rulesPage"><div class="subTop"><button class="backBtn" data-back type="button">‹</button><div class="subTitle">Rules</div></div><div class="sectionBox"><h3>Spoons</h3><ol><li>Each active player starts each hand with four cards.</li><li>The deck holder draws from the deck and passes one discarded card to the next player.</li><li>Every other player draws from the face-down queue passed to them, one card at a time and in order.</li><li>After drawing, you have five cards. Tap one card to discard it before drawing again.</li><li>You only count as having four of a kind after discarding back down to four cards.</li><li>If you legally have four of a kind, you may take one spoon. Once one legal spoon is gone, anyone may take a remaining spoon.</li><li>Spoons are one fewer than the number of active players. The player left without a spoon gets the next letter in SPOONS.</li><li>At SPOONS, a player is eliminated. Last player standing wins.</li></ol><p>No prompt tells you to take a spoon. Watch the center.</p></div></section>
+    </div>
+  </div>
+</aside>
+<section class="splash" id="splash">
+  <div class="splashCard"><div class="logo"><img class="splashIcon" src="icons/icon-512.png" alt="Spoons" draggable="false" /></div><h1 class="splashGameTitle"><span>Spoons</span></h1><p class="tagline">Draw fast. Pass faster. Watch the spoons.</p><div class="splashActions"><button class="primaryBtn" id="startBtn" type="button">Start New Game</button><button class="ghostBtn hidden" id="continueBtn" type="button">Continue Game</button><button class="ghostBtn" id="splashRulesBtn" type="button">Rules</button></div></div>
+</section>
+<div class="modalOverlay" id="setupModal"><div class="modalCard"><div class="modalHead"><strong>New Game</strong><button class="closeDrawer" id="setupCloseBtn" type="button">×</button></div><div class="modalBody"><div class="sectionBox"><h3>Table</h3><div class="controlRow"><label for="setupAiCount">AI players</label><select id="setupAiCount"><option value="2">2 AI</option><option value="3" selected>3 AI</option><option value="4">4 AI</option></select></div><div class="controlRow"><label for="setupDifficulty">AI difficulty</label><select id="setupDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div><div class="controlRow"><div><div class="controlLabel">False grab penalty</div><p class="smallHelp">Optional realism. Off avoids accidental mobile penalties.</p></div><button class="toggle" id="setupFalsePenalty" type="button" aria-label="False grab penalty"></button></div></div></div><div class="modalFoot"><button class="ghostBtn" id="cancelNewGame" type="button">Cancel</button><button class="primaryBtn" id="confirmNewGame" type="button">Deal</button></div></div></div>
+<div class="modalOverlay" id="watchModal"><div class="modalCard"><div class="modalHead"><strong>You’re Out</strong></div><div class="modalBody"><p>You have spelled SPOONS and have been eliminated. You can watch the computer players finish the game automatically, or return home.</p></div><div class="modalFoot"><button class="ghostBtn" id="exitAfterElimBtn" type="button">Exit to Home</button><button class="primaryBtn" id="watchAfterElimBtn" type="button">Watch the Computers</button></div></div></div>
+<div class="modalOverlay" id="gameOverModal"><div class="modalCard"><div class="modalHead"><strong>Game Over</strong></div><div class="modalBody" id="gameOverBody"></div><div class="modalFoot"><button class="primaryBtn" id="gameOverSplashBtn" type="button">Back to Home</button></div></div></div>
+<div class="toast" id="toast"></div>
+<div class="updateToast hidden" id="updateToast" aria-live="polite"><div class="updateToastText"><strong>Update available</strong><span id="updateToastText">A newer version is available.</span></div><div class="updateToastActions"><button class="updateNowBtn" id="updateToastNow" type="button">Update now</button><button id="updateToastLater" type="button">Later</button></div></div>
+<script>
+(() => {
+  'use strict';
+  const VERSION = '1.0.8';
+  const VERSION_LABEL = 'v1';
+  const SAVE_KEY = 'spoonsPwa.save.v1';
+  const PREF_KEY = 'spoonsPwa.prefs.v1';
+  const SPOONS_WORD = 'SPOONS';
+  const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const SUITS = ['♠','♥','♦','♣'];
+  const AI_NAMES = ['Mabel','Otis','Nora','Felix','June','Hank','Ruby','Theo','Ivy','Gus','Pearl','Lena','Milo','Vera','Archie','Cleo','Ruth','Oscar','Mae','Lou'];
+  const BACK_STYLES = ['classic','blueflame','wave','solid-blue','solid-red','solid-black','solid-green','mix-red-blue','mix-blue-black','mix-red-black','mix-red-green','mix-green-black','mix-green-blue','custom-solid','custom-image'];
+  const BACK_LABELS = {classic:'Classic',blueflame:'Blue Flame',wave:'Wave','solid-blue':'Blue','solid-red':'Red','solid-black':'Black','solid-green':'Green','mix-red-blue':'Red/Blue','mix-blue-black':'Blue/Black','mix-red-black':'Red/Black','mix-red-green':'Red/Green','mix-green-black':'Green/Black','mix-green-blue':'Green/Blue','custom-solid':'Custom','custom-image':'Photo'};
+  const FELTS = [{felt:'#0a5a3c',deep:'#084a33'},{felt:'#124a3b',deep:'#071f1a'},{felt:'#173f72',deep:'#07182d'},{felt:'#3a265f',deep:'#171020'},{felt:'#1b2226',deep:'#050709'},{felt:'#7c231f',deep:'#210706'}];
+  const els = {};
+  let prefs = {aiCount:3,difficulty:'normal',falsePenalty:false,spoonCue:'hidden',autoSort:true,face:'light',cardBack:'classic',customCardBack:'#1e4e8c',customCardImage:'',felt:'#0a5a3c',feltDeep:'#084a33'};
+  let state = null;
+  let tickTimer = null;
+  let saveTimer = null;
+  let revealTimer = null;
+  let toastTimer = null;
+  let updateCheckTimer = null;
+  let latestRemoteVersion = '';
+  let updateIsAvailable = false;
+  let applyingUpdateNow = false;
+  let lastAutoUpdateCheck = 0;
+  let dismissedUpdateVersion = null;
+  let drawerTapClickUntil = 0;
+  const transient = {humanBusy:false, shakeSpoonId:null, revealStarted:false, humanDrawAt:0, humanDiscardAt:0, humanCycleMs:900};
+
+  const $ = id => document.getElementById(id);
+  const now = () => performance.now();
+  const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+  const rand = (min,max) => min + Math.random() * (max - min);
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  function safeJsonParse(raw){ try { return raw ? JSON.parse(raw) : null; } catch { return null; } }
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+  function escapeHtml(value){ return String(value ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+  function makeDarkerColor(color){ const hex=String(color||'').replace('#','').trim(); if(!/^[0-9a-fA-F]{6}$/.test(hex)) return '#071f1a'; const parts=[0,2,4].map(i=>Math.max(0,Math.round(parseInt(hex.slice(i,i+2),16)*.42))); return `#${parts.map(v=>v.toString(16).padStart(2,'0')).join('')}`; }
+  function activePlayers(){ return state ? state.players.filter(p => !p.eliminated) : []; }
+  function roundPlayers(){ return state?.handPlayerIds?.map(id => playerById(id)).filter(Boolean) || activePlayers(); }
+  function activeCount(){ return state?.phase === 'reveal' ? roundPlayers().length : activePlayers().length; }
+  function human(){ return state?.players.find(p => p.human); }
+  function playerById(id){ return state?.players.find(p => p.id === id); }
+  function nextActivePlayer(playerId){ const ids = state.players.filter(p => !p.eliminated).map(p => p.id); const i = ids.indexOf(playerId); return playerById(ids[(i + 1) % ids.length]); }
+  function dealer(){ return playerById(state.dealerId) || activePlayers()[0]; }
+  function isHumanActive(){ const h=human(); return !!(h && !h.eliminated); }
+  function moveDuration(){ return state?.humanWatching && state?.observerFast ? 95 : 320; }
+  function aiSpeedMultiplier(){ if(!state) return 1; let m = prefs.difficulty === 'easy' ? 1.55 : prefs.difficulty === 'hard' ? .88 : 1.12; if(state.humanWatching && state.observerFast) m *= .28; return m; }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  function init(){
+    ['app','game','table','seatLayer','passPileLayer','roundChip','dealerChip','statusChip','spoonCluster','deckHub','deckCard','deckLabel','phaseBanner','watchControls','stopWatchingBtn','fastForwardBtn','handStartControls','startHandBtn','revealControls','continueHandBtn','humanPanel','handMeta','drawBtn','drawPileCard','drawPileLabel','humanHand','outPileCard','motionLayer','drawer','drawerTab','drawerHome','drawerSub','closeDrawer','versionLabel','versionPillBtn','drawerInlineUpdate','updateStatusText','checkUpdateBtn','applyUpdateBtn','scoreList','splash','startBtn','continueBtn','splashRulesBtn','setupModal','setupCloseBtn','setupAiCount','setupDifficulty','setupFalsePenalty','cancelNewGame','confirmNewGame','watchModal','exitAfterElimBtn','watchAfterElimBtn','gameOverModal','gameOverBody','gameOverSplashBtn','toast','newGameMenuBtn','settingsPageTitle','gameplaySettings','appearanceSettings','aiCountSelect','difficultySelect','falsePenaltyToggle','spoonCueSelect','autoSortToggle','cardBackSummary','backGallery','customCardBack','customCardImage','feltPresetGrid','customFelt','updateToast','updateToastText','updateToastNow','updateToastLater'].forEach(id => els[id] = $(id));
+    els.versionLabel.textContent = VERSION_LABEL;
+    loadPrefs();
+    buildAppearanceControls();
+    applyPrefs();
+    bindUI();
+    updateContinueVisibility();
+    renderEmptyBoard();
+    registerServiceWorker();
+    wireServiceWorkerUpdates();
+    startAutomaticUpdateChecks();
+  }
+
+  function bindUI(){
+    els.startBtn.addEventListener('click', openSetup);
+    els.continueBtn.addEventListener('click', continueGame);
+    els.splashRulesBtn.addEventListener('click', () => { document.body.classList.add('splash-rules-open'); showDrawerPage('rulesPage'); });
+    els.setupCloseBtn.addEventListener('click', () => closeModal(els.setupModal));
+    els.cancelNewGame.addEventListener('click', () => closeModal(els.setupModal));
+    els.confirmNewGame.addEventListener('click', startNewGameFromSetup);
+    els.setupFalsePenalty.addEventListener('click', () => { prefs.falsePenalty = !prefs.falsePenalty; syncSettingsUi(); savePrefs(); });
+    els.newGameMenuBtn.addEventListener('click', openSetup);
+    els.drawBtn.addEventListener('click', humanDraw);
+    els.startHandBtn.addEventListener('click', startCurrentHand);
+    els.continueHandBtn.addEventListener('click', continueAfterReveal);
+    els.closeDrawer.addEventListener('click', closeDrawer);
+    els.drawerTab.addEventListener('click', ev => { if(drawerTapClickUntil && Date.now() < drawerTapClickUntil){ ev.preventDefault(); return; } toggleDrawer(); });
+    document.querySelectorAll('[data-page]').forEach(btn => btn.addEventListener('click', () => showDrawerPage(btn.dataset.page)));
+    document.querySelectorAll('[data-settings-open]').forEach(btn => btn.addEventListener('click', () => openSettingsSection(btn.dataset.settingsOpen)));
+    document.querySelectorAll('[data-back]').forEach(btn => btn.addEventListener('click', showDrawerHome));
+    document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => showSettingsTab(btn.dataset.tab)));
+    document.querySelectorAll('[data-face]').forEach(btn => btn.addEventListener('click', () => { prefs.face = btn.dataset.face; applyPrefs(); savePrefs(); }));
+    els.aiCountSelect.addEventListener('change', () => { prefs.aiCount = Number(els.aiCountSelect.value); savePrefs(); });
+    els.difficultySelect.addEventListener('change', () => { prefs.difficulty = els.difficultySelect.value; savePrefs(); syncSettingsUi(); });
+    els.spoonCueSelect.addEventListener('change', () => { prefs.spoonCue = els.spoonCueSelect.value; savePrefs(); });
+    els.falsePenaltyToggle.addEventListener('click', () => { prefs.falsePenalty = !prefs.falsePenalty; syncSettingsUi(); savePrefs(); });
+    els.autoSortToggle.addEventListener('click', () => { prefs.autoSort = !prefs.autoSort; syncSettingsUi(); savePrefs(); render(); });
+    els.customCardBack.addEventListener('input', () => { prefs.customCardBack = els.customCardBack.value; prefs.cardBack = 'custom-solid'; applyPrefs(); savePrefs(); });
+    els.customFelt.addEventListener('input', () => { prefs.felt = els.customFelt.value; prefs.feltDeep = makeDarkerColor(prefs.felt); applyPrefs(); savePrefs(); });
+    els.customCardImage.addEventListener('change', handleCustomCardImage);
+    els.watchAfterElimBtn.addEventListener('click', () => { if(!state) return; state.humanWatching = true; state.observerFast = false; closeModal(els.watchModal); beginNextHand(); });
+    els.exitAfterElimBtn.addEventListener('click', () => exitToSplash(true));
+    els.stopWatchingBtn.addEventListener('click', () => exitToSplash(true));
+    els.fastForwardBtn.addEventListener('click', () => { if(!state) return; state.observerFast = !state.observerFast; saveGame(); render(); });
+    els.gameOverSplashBtn.addEventListener('click', () => exitToSplash(true));
+    els.versionPillBtn.addEventListener('click', toggleInlineUpdatePanel);
+    els.checkUpdateBtn.addEventListener('click', () => checkForUpdate({quiet:false}));
+    els.applyUpdateBtn.addEventListener('click', applyLatestVersion);
+    els.updateToastNow.addEventListener('click', applyLatestVersion);
+    els.updateToastLater.addEventListener('click', dismissUpdatePrompt);
+    setupDrawerDrag();
+  }
+
+  function setupDrawerDrag(){
+    let drag = null;
+    const onDown = ev => { if(ev.pointerType === 'mouse' && ev.button !== 0) return; const x = ev.touches ? ev.touches[0].clientX : ev.clientX; drag = {startX:x, lastX:x, startedOpen:els.drawer.classList.contains('open'), moved:false}; };
+    const onMove = ev => { if(!drag) return; const x = ev.touches ? ev.touches[0].clientX : ev.clientX; drag.lastX = x; const dx = x - drag.startX; if(Math.abs(dx)>8) drag.moved = true; };
+    const onUp = () => { if(!drag) return; const w = els.drawer.getBoundingClientRect().width || 390; const dx = drag.lastX - drag.startX; if(Math.abs(dx)>45){ els.drawer.classList.toggle('open', drag.startedOpen ? dx < w*.22 : dx < -20); } if(drag.moved) drawerTapClickUntil = Date.now() + 450; drag = null; };
+    els.drawerTab.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    els.drawer.addEventListener('touchstart', onDown, {passive:true});
+    window.addEventListener('touchmove', onMove, {passive:true});
+    window.addEventListener('touchend', onUp, {passive:true});
+  }
+
+  function openDrawer(page){ els.drawer.classList.add('open'); if(page) showDrawerPage(page); }
+  function closeDrawer(){ els.drawer.classList.remove('open'); document.body.classList.remove('splash-rules-open'); }
+  function toggleDrawer(){ els.drawer.classList.contains('open') ? closeDrawer() : openDrawer(); }
+  function showDrawerPage(page){ els.drawerHome.classList.add('hidden'); document.querySelectorAll('.subpage').forEach(p => p.classList.toggle('active', p.id === page)); openDrawer(); renderScores(); }
+  function showDrawerHome(){ els.drawerHome.classList.remove('hidden'); document.querySelectorAll('.subpage').forEach(p => p.classList.remove('active')); if(document.body.classList.contains('splashing')) closeDrawer(); }
+  function openSettingsSection(tab){ showDrawerPage('settingsPage'); showSettingsTab(tab || 'gameplay'); }
+  function showSettingsTab(tab){ const selected = tab === 'appearance' ? 'appearance' : 'gameplay'; els.settingsPageTitle.textContent = selected === 'appearance' ? 'Appearance' : 'Gameplay'; els.gameplaySettings.classList.toggle('active', selected === 'gameplay'); els.appearanceSettings.classList.toggle('active', selected === 'appearance'); document.querySelectorAll('[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === selected)); }
+  function openModal(el){ el.classList.add('open'); }
+  function closeModal(el){ el.classList.remove('open'); }
+  function openSetup(){ syncSettingsUi(); els.setupAiCount.value = String(prefs.aiCount); els.setupDifficulty.value = prefs.difficulty; openModal(els.setupModal); }
+
+  function loadPrefs(){ const saved = safeJsonParse(localStorage.getItem(PREF_KEY)); if(saved && typeof saved === 'object') prefs = {...prefs, ...saved}; prefs.aiCount = clamp(Number(prefs.aiCount)||3,2,4); prefs.difficulty = ['easy','normal','hard'].includes(prefs.difficulty) ? prefs.difficulty : 'normal'; prefs.spoonCue = ['hidden','brief','obvious'].includes(prefs.spoonCue) ? prefs.spoonCue : 'hidden'; prefs.autoSort = prefs.autoSort !== false; }
+  function savePrefs(){ localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); }
+  function buildAppearanceControls(){
+    els.backGallery.innerHTML = BACK_STYLES.map(style => `<button class="backChoice" data-backstyle="${style}" type="button"><div class="cardBackThumb" data-style="${style}"></div><span>${BACK_LABELS[style]}</span></button>`).join('');
+    els.backGallery.querySelectorAll('[data-backstyle]').forEach(btn => btn.addEventListener('click', () => { prefs.cardBack = btn.dataset.backstyle; applyPrefs(); savePrefs(); }));
+    els.feltPresetGrid.innerHTML = FELTS.map(item => `<button class="feltChip" data-felt="${item.felt}" data-felt-deep="${item.deep}" type="button" aria-label="Felt ${item.felt}" style="background:${item.felt}"></button>`).join('');
+    els.feltPresetGrid.querySelectorAll('[data-felt]').forEach(btn => btn.addEventListener('click', () => { prefs.felt = btn.dataset.felt; prefs.feltDeep = btn.dataset.feltDeep || makeDarkerColor(prefs.felt); applyPrefs(); savePrefs(); }));
+  }
+  function applyPrefs(){
+    document.body.classList.toggle('face-dark', prefs.face === 'dark');
+    document.body.classList.toggle('face-light', prefs.face !== 'dark');
+    document.body.dataset.cardback = BACK_STYLES.includes(prefs.cardBack) ? prefs.cardBack : 'classic';
+    document.documentElement.style.setProperty('--custom-card-back', prefs.customCardBack || '#1e4e8c');
+    document.documentElement.style.setProperty('--custom-card-image', prefs.customCardImage ? `url("${prefs.customCardImage}")` : 'linear-gradient(180deg,#222,#111)');
+    document.documentElement.style.setProperty('--felt', prefs.felt || '#0a5a3c');
+    document.documentElement.style.setProperty('--felt-deep', prefs.feltDeep || makeDarkerColor(prefs.felt || '#0a5a3c'));
+    syncSettingsUi();
+  }
+  function syncSettingsUi(){
+    if(els.aiCountSelect) els.aiCountSelect.value = String(prefs.aiCount);
+    if(els.difficultySelect) els.difficultySelect.value = prefs.difficulty;
+    if(els.spoonCueSelect) els.spoonCueSelect.value = prefs.spoonCue;
+    if(els.setupDifficulty) els.setupDifficulty.value = prefs.difficulty;
+    if(els.setupAiCount) els.setupAiCount.value = String(prefs.aiCount);
+    els.falsePenaltyToggle?.classList.toggle('on', !!prefs.falsePenalty);
+    els.setupFalsePenalty?.classList.toggle('on', !!prefs.falsePenalty);
+    els.autoSortToggle?.classList.toggle('on', !!prefs.autoSort);
+    document.querySelectorAll('[data-face]').forEach(btn => btn.classList.toggle('active', btn.dataset.face === prefs.face));
+    document.querySelectorAll('[data-backstyle]').forEach(btn => btn.classList.toggle('active', btn.dataset.backstyle === prefs.cardBack));
+    document.querySelectorAll('[data-felt]').forEach(btn => btn.classList.toggle('active', btn.dataset.felt?.toLowerCase() === String(prefs.felt).toLowerCase()));
+    if(els.cardBackSummary) els.cardBackSummary.textContent = BACK_LABELS[prefs.cardBack] || 'Classic';
+    if(els.customCardBack) els.customCardBack.value = prefs.customCardBack || '#1e4e8c';
+    if(els.customFelt) els.customFelt.value = prefs.felt || '#0a5a3c';
+  }
+  function handleCustomCardImage(ev){
+    const file = ev?.target?.files?.[0]; if(!file) return;
+    if(!file.type || !file.type.startsWith('image/')){ toast('Choose an image file.'); ev.target.value=''; return; }
+    const reader = new FileReader();
+    reader.onerror = () => toast('Could not read that image.');
+    reader.onload = () => compressCustomCardImage(reader.result).then(dataUrl => { prefs.customCardImage = dataUrl; prefs.cardBack = 'custom-image'; applyPrefs(); savePrefs(); toast('Photo card back applied.'); }).catch(() => toast('Could not use that image.'));
+    reader.readAsDataURL(file);
+  }
+  function compressCustomCardImage(src){ return new Promise((resolve,reject) => { const img = new Image(); img.onload = () => { try { const w=300,h=420,canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h; const ctx=canvas.getContext('2d'); if(!ctx) throw new Error('No canvas'); ctx.fillStyle='#111'; ctx.fillRect(0,0,w,h); const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight); const sw=w/scale, sh=h/scale, sx=(img.naturalWidth-sw)/2, sy=(img.naturalHeight-sh)/2; ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h); resolve(canvas.toDataURL('image/jpeg',.82)); } catch(err){ reject(err); } }; img.onerror=reject; img.src=src; }); }
+
+  function emptyState(){ return {version:VERSION,active:false,phase:'splash',handNumber:0,players:[],dealerId:null,deck:[],spoons:[],spoonRush:false,firstSpoonPlayerId:null,lastLoserId:null,lastFalseGrabberId:null,lastReason:'',revealOrder:[],revealedIds:[],revealDone:false,humanWatching:false,observerFast:false,gameOver:false,handStarted:false,createdAt:Date.now()}; }
+  function makeDeck(){ const deck=[]; let id=1; for(const suit of SUITS){ for(const rank of RANKS){ deck.push({id:`c${id++}`,rank,suit}); } } return shuffle(deck); }
+  function makeProfile(index){ const archetypes = [
+    {type:'Shark',speed:.82,awareness:.85,focus:.38,sneaky:.22,aggression:.86,panic:.55},
+    {type:'Sneak',speed:.68,awareness:.66,focus:.52,sneaky:.88,aggression:.22,panic:.34},
+    {type:'Tunnel',speed:.74,awareness:.42,focus:.90,sneaky:.38,aggression:.45,panic:.28},
+    {type:'Panicker',speed:.58,awareness:.52,focus:.48,sneaky:.22,aggression:.66,panic:.92},
+    {type:'Casual',speed:.46,awareness:.44,focus:.48,sneaky:.35,aggression:.34,panic:.40}
+  ]; const base = archetypes[index % archetypes.length]; return {...base, speed:clamp(base.speed + rand(-.08,.08),.2,.98), awareness:clamp(base.awareness + rand(-.08,.08),.15,.98), focus:clamp(base.focus + rand(-.08,.08),.15,.98)}; }
+  function makePlayers(aiCount){ const chosen = shuffle([...AI_NAMES]).slice(0, aiCount); const players = [{id:'p0',name:'You',human:true,hand:[],incoming:[],letters:'',eliminated:false,hasSpoon:false,nextActionAt:0,spoonNoticeAt:null,profile:{type:'Human',speed:1,awareness:1,focus:1,sneaky:.2,aggression:.5,panic:.5}}]; chosen.forEach((name,i) => players.push({id:`p${i+1}`,name,human:false,hand:[],incoming:[],letters:'',eliminated:false,hasSpoon:false,nextActionAt:0,spoonNoticeAt:null,profile:makeProfile(i)})); return players; }
+  function isValidSave(s){ return !!(s && s.version && Array.isArray(s.players) && s.players.length >= 3 && s.players.length <= 5 && s.players.every(p => p && typeof p.id === 'string' && Array.isArray(p.hand) && Array.isArray(p.incoming)) && ['playing','reveal','gameOver'].includes(s.phase)); }
+  function saveGame(){ if(!state || !state.active || state.phase === 'splash'){ localStorage.removeItem(SAVE_KEY); updateContinueVisibility(); return; } clearTimeout(saveTimer); saveTimer = setTimeout(() => { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); updateContinueVisibility(); }, 80); }
+  function loadSavedGame(){ const saved = safeJsonParse(localStorage.getItem(SAVE_KEY)); if(!isValidSave(saved)){ localStorage.removeItem(SAVE_KEY); return false; } state = saved; state.version = VERSION; state.players.forEach(p => { p.nextActionAt = now() + rand(240,760); p.spoonNoticeAt = null; p.incoming = Array.isArray(p.incoming) ? p.incoming : []; p.hasSpoon = !!p.hasSpoon; }); if(typeof state.handStarted !== 'boolean') state.handStarted = state.phase === 'playing'; transient.humanBusy = false; transient.revealStarted = false; return true; }
+  function updateContinueVisibility(){ const saved = safeJsonParse(localStorage.getItem(SAVE_KEY)); els.continueBtn.classList.toggle('hidden', !isValidSave(saved)); }
+
+  function startNewGameFromSetup(){ prefs.aiCount = Number(els.setupAiCount.value); prefs.difficulty = els.setupDifficulty.value; savePrefs(); closeModal(els.setupModal); startNewGame(prefs.aiCount); }
+  function startNewGame(aiCount){ state = emptyState(); state.active = true; state.phase = 'playing'; state.players = makePlayers(aiCount); state.dealerId = state.players[Math.floor(Math.random() * state.players.length)].id; state.handNumber = 0; state.humanWatching = false; beginNextHand({first:true}); stopLoops(); enterGameFromSplash(); }
+  function continueGame(){ if(loadSavedGame()){ enterGameFromSplash({after:()=>{ if(state?.handStarted) startLoops(); }}); } else { toast('No valid save found.'); updateContinueVisibility(); } }
+  function beginNextHand({first=false}={}){
+    stopRevealTimer();
+    const alive = activePlayers();
+    if(alive.length <= 1){ finishGame(); return; }
+    state.phase = 'playing'; state.handStarted = !!state.humanWatching; state.handNumber += first ? 1 : 1; state.handPlayerIds = alive.map(p => p.id); state.deck = makeDeck(); state.spoonRush = false; state.pendingReveal = false; state.firstSpoonPlayerId = null; state.lastLoserId = null; state.lastFalseGrabberId = null; state.lastReason = ''; state.revealOrder = []; state.revealedIds = []; state.revealDone = false; state.spoons = Array.from({length:alive.length - 1}, (_,i) => ({id:`s${state.handNumber}-${i}`, takenBy:null, style:null}));
+    const ids = alive.map(p => p.id); if(!ids.includes(state.dealerId)) state.dealerId = ids[0]; else if(!first){ const i = ids.indexOf(state.dealerId); state.dealerId = ids[(i + 1) % ids.length]; }
+    state.players.forEach(p => { p.hand=[]; p.incoming=[]; p.hasSpoon=false; p.spoonNoticeAt=null; p.nextActionAt=now()+rand(650,1500)*aiSpeedMultiplier(); });
+    for(let r=0;r<4;r++){ for(const p of activePlayers()){ const c = state.deck.pop(); if(c) p.hand.push(c); } }
+    state.players.forEach(normalizeHandOrder);
+    transient.humanBusy = false; transient.revealStarted = false;
+    saveGame(); render(); if(state.handStarted) startLoops(); else stopLoops();
+  }
+  function finishGame(){ state.phase='gameOver'; state.gameOver=true; state.active=false; saveGame(); stopLoops(); render(); const winner = activePlayers()[0]; els.gameOverBody.innerHTML = `<p><strong>${escapeHtml(winner?.name || 'Someone')}</strong> wins the game.</p>${renderFinalStandings()}`; openModal(els.gameOverModal); localStorage.removeItem(SAVE_KEY); updateContinueVisibility(); }
+  function renderFinalStandings(){ return `<div>${state.players.slice().sort((a,b)=>a.eliminated-b.eliminated || a.letters.length-b.letters.length).map((p,i)=>`<div class="scoreRow"><div class="rankNum">${i+1}</div><div class="rankName">${escapeHtml(p.name)}</div><div class="rankPts">${escapeHtml(p.letters || '—')}</div></div>`).join('')}</div>`; }
+
+  function enterGameFromSplash({after=null}={}){
+    closeDrawer(); closeModal(els.setupModal); closeModal(els.watchModal); closeModal(els.gameOverModal);
+    document.body.classList.add('splashing');
+    primeSplashForTransition(); render(); saveGame();
+    leaveSplash(() => { render(); if(typeof after === 'function') after(); else if(state?.handStarted) startLoops(); });
+  }
+  function primeSplashForTransition(){ const overlay=els.splash; if(!overlay) return; overlay.getAnimations?.().forEach(anim=>anim.cancel()); overlay.classList.remove('hidden','exit','prepareFlip'); overlay.style.display=''; overlay.style.visibility='visible'; overlay.style.opacity='1'; overlay.style.transform='perspective(980px) rotateY(0deg) translate3d(0,0,0)'; overlay.offsetHeight; }
+  function leaveSplash(onDone){
+    closeDrawer(); const overlay=els.splash; primeSplashForTransition();
+    const clone = overlay.cloneNode(true); clone.removeAttribute('id'); clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id')); clone.classList.remove('hidden','exit','prepareFlip'); clone.classList.add('splashTransitionClone'); clone.style.display='grid'; clone.style.visibility='visible'; clone.style.opacity='1'; clone.style.transform='perspective(980px) rotateY(0deg) translate3d(0,0,0)'; clone.style.transition='transform 430ms cubic-bezier(.20,.76,.12,1)'; document.body.appendChild(clone);
+    overlay.classList.add('hidden'); overlay.classList.remove('prepareFlip','exit'); overlay.style.transform=''; overlay.style.visibility=''; overlay.style.opacity='';
+    let finished=false; const finish=()=>{ if(finished) return; finished=true; clone.remove(); overlay.classList.add('hidden'); overlay.classList.remove('prepareFlip','exit'); overlay.style.transform=''; overlay.style.visibility=''; overlay.style.opacity=''; document.body.classList.remove('splashing','splash-rules-open'); if(typeof onDone==='function') requestAnimationFrame(onDone); };
+    requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ clone.style.transform='perspective(980px) rotateY(89.8deg) translate3d(0,0,0)'; clone.addEventListener('transitionend', finish, {once:true}); window.setTimeout(finish,700); }); });
+  }
+  function showSplashShell(){ closeDrawer(); document.body.classList.add('splashing'); stopLoops(); primeSplashForTransition(); els.splash.style.transform=''; els.splash.classList.remove('hidden'); updateContinueVisibility(); renderEmptyBoard(); }
+  function exitToSplash(clearSave=false){ stopLoops(); stopRevealTimer(); closeModal(els.watchModal); closeModal(els.gameOverModal); if(clearSave){ localStorage.removeItem(SAVE_KEY); state = null; } showSplashShell(); }
+
+  function startCurrentHand(){ if(!state || state.phase !== 'playing' || state.handStarted) return; state.handStarted = true; transient.humanDrawAt = 0; transient.humanDiscardAt = 0; transient.humanCycleMs = 900; state.players.forEach(p => { if(!p.human) p.nextActionAt = now() + rand(360,780) * aiSpeedMultiplier(); }); saveGame(); render(); startLoops(); }
+  function startLoops(){ stopLoops(); if(!state || state.phase !== 'playing' || !state.handStarted) return; tickTimer = setInterval(gameTick, 70); }
+  function stopLoops(){ if(tickTimer){ clearInterval(tickTimer); tickTimer = null; } }
+  function stopRevealTimer(){ if(revealTimer){ clearTimeout(revealTimer); revealTimer = null; } }
+  function gameTick(){
+    if(!state || state.phase !== 'playing' || !state.handStarted) return;
+    const t = now();
+    for(const p of activePlayers()){
+      if(p.human && !state.humanWatching) continue;
+      if(p.human && state.humanWatching) continue;
+      processAi(p, t);
+    }
+  }
+  function processAi(p, t){
+    if(t < (p.nextActionAt || 0)) return;
+    if(state.pendingReveal && p.hand.length !== 5){ p.nextActionAt = t + 80; return; }
+    if(p.hand.length === 4){
+      const source = takeSourceCard(p);
+      if(!source){ p.nextActionAt = t + rand(180,380) * aiSpeedMultiplier(); return; }
+      const from = sourceRectFor(p, source.from);
+      p.hand.push(source.card);
+      normalizeHandOrder(p);
+      p.nextActionAt = t + aiThinkDelay(p);
+      render();
+      const to = seatRectFor(p.id);
+      animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'back'});
+      saveGame();
+      return;
+    }
+    if(p.hand.length === 5){
+      const discard = chooseAiDiscard(p);
+      if(!discard){ p.nextActionAt = t + 80; return; }
+      p.hand = p.hand.filter(c => c.id !== discard.id);
+      normalizeHandOrder(p);
+      const next = nextActivePlayer(p.id);
+      if(next) next.incoming.push(discard);
+      const from = seatRectFor(p.id);
+      render();
+      const to = pileRectFor(next?.id);
+      animateCardFlight({card:discard, from, to, fromFace:'back', toFace:'back'});
+      afterPlayerReturnedToFour(p);
+      if(state.pendingReveal) window.setTimeout(finishPendingReveal, Math.max(120, moveDuration()+40));
+      p.nextActionAt = t + aiActionGap(p);
+      saveGame();
+    }
+    if(state.spoonRush && !p.hasSpoon && availableSpoons().length && p.spoonNoticeAt && t >= p.spoonNoticeAt){ aiTakeSpoon(p); }
+  }
+  function takeSourceCard(p){
+    if(!p || p.eliminated) return null;
+    if(p.id === state.dealerId && state.deck.length){ return {card:state.deck.pop(), from:'deck'}; }
+    if(p.incoming.length){ return {card:p.incoming.shift(), from:'incoming'}; }
+    return null;
+  }
+  function sourceAvailable(p){ return !!(p && !p.eliminated && !state.pendingReveal && p.hand.length === 4 && ((p.id === state.dealerId && state.deck.length) || p.incoming.length)); }
+  function sourceCount(p){ if(!p) return 0; if(p.id === state.dealerId && state.deck.length) return state.deck.length; return p.incoming.length; }
+  function drawSourceKind(p){ if(!p) return 'incoming'; return p.id === state.dealerId && state.deck.length ? 'deck' : 'incoming'; }
+  function humanPaceFactor(){
+    const cycle = clamp(transient.humanCycleMs || 900, 520, 1700);
+    // Faster human play should make AIs feed cards a bit faster, but not machine-gun fast.
+    return clamp(cycle / 950, .72, 1.35);
+  }
+  function queuePressureForNext(p){
+    const next = nextActivePlayer(p.id);
+    if(!next) return 1;
+    const count = next.incoming?.length || 0;
+    if(next.human && !state.humanWatching){
+      if(count <= 0) return .58;
+      if(count === 1) return .84;
+      if(count === 2) return 1.02;
+      if(count === 3) return 1.25;
+      return 1.75;
+    }
+    if(count <= 0) return .82;
+    if(count === 1) return .95;
+    if(count === 2) return 1.08;
+    if(count === 3) return 1.28;
+    return 1.62;
+  }
+  function aiThinkDelay(p){
+    if(state.pendingReveal) return 40;
+    const pressure = queuePressureForNext(p);
+    const pace = humanPaceFactor();
+    const base = 340 + (1 - p.profile.speed) * 520;
+    return clamp(base * pressure * pace, 190, 1150) * aiSpeedMultiplier();
+  }
+  function aiActionGap(p){
+    if(state.pendingReveal) return 35;
+    const pressure = queuePressureForNext(p);
+    const pace = humanPaceFactor();
+    const base = 260 + (1 - p.profile.speed) * 430;
+    return clamp(base * pressure * pace, 140, 950) * aiSpeedMultiplier();
+  }
+  function chooseAiDiscard(p){
+    const cards = [...p.hand]; if(cards.length !== 5) return cards[0];
+    const counts = countRanks(cards);
+    let best = cards[0], bestScore = Infinity;
+    for(const card of cards){
+      const remaining = cards.filter(c => c.id !== card.id);
+      const rc = countRanks(remaining);
+      const maxCount = Math.max(...Object.values(rc));
+      const matchingRank = counts[card.rank];
+      let score = 0;
+      score -= maxCount * 100;
+      score -= Object.values(rc).filter(n=>n===2).length * 12;
+      score += matchingRank >= 3 ? 80 : matchingRank === 2 ? 18 : 0;
+      score += rankDiscardPenalty(card.rank);
+      if(prefs.difficulty === 'easy') score += Math.random() * 50;
+      if(score < bestScore){ bestScore = score; best = card; }
+    }
+    return best;
+  }
+  function rankDiscardPenalty(rank){ const order = {A:14,K:13,Q:12,J:11,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2}; return (order[rank] || 0) * .15; }
+  function countRanks(cards){ return cards.reduce((acc,c)=>{ acc[c.rank]=(acc[c.rank]||0)+1; return acc; },{}); }
+  function orderedHand(cards){
+    if(!prefs.autoSort || !Array.isArray(cards)) return cards || [];
+    const counts = countRanks(cards);
+    const groupedRanks = [];
+    for(const c of cards){ if(counts[c.rank] >= 2 && !groupedRanks.includes(c.rank)) groupedRanks.push(c.rank); }
+    const used = new Set(groupedRanks);
+    return [...groupedRanks.flatMap(rank => cards.filter(c => c.rank === rank)), ...cards.filter(c => !used.has(c.rank))];
+  }
+  function normalizeHandOrder(p){ if(!p || !prefs.autoSort) return; p.hand = orderedHand(p.hand).slice(); }
+  function hasFourKind(cards){ if(!Array.isArray(cards) || cards.length !== 4) return false; return Object.values(countRanks(cards)).some(n => n === 4); }
+  function hasFourOfRank(cards){ if(!Array.isArray(cards)) return false; return Object.values(countRanks(cards)).some(n => n >= 4); }
+  function playerHasLegalFourKind(p){ return !!(p && Array.isArray(p.hand) && p.hand.length === 4 && hasFourOfRank(p.hand)); }
+  function visibleHumanHasFourKind(){
+    const cards = Array.from(els.humanHand?.querySelectorAll('.card[data-rank]') || []);
+    if(cards.length !== 4) return false;
+    const counts = cards.reduce((acc, el) => { const rank = el.getAttribute('data-rank') || ''; if(rank) acc[rank] = (acc[rank] || 0) + 1; return acc; }, {});
+    return Object.values(counts).some(n => n >= 4);
+  }
+  function isSpoonRushLive(){ return !!(state && (state.spoonRush || state.spoons?.some(s => s.takenBy) || activePlayers().some(p => p.hasSpoon))); }
+  function bestRankCount(cards){ if(!cards?.length) return 0; return Math.max(...Object.values(countRanks(cards))); }
+  function afterPlayerReturnedToFour(p){
+    if(!p || p.hand.length !== 4) return;
+    if(playerHasLegalFourKind(p) && !isSpoonRushLive() && !p.hasSpoon && !p.human){ scheduleFirstAiSpoon(p); }
+    if(isSpoonRushLive() && !p.hasSpoon && !p.spoonNoticeAt){ p.spoonNoticeAt = now() + computeNoticeDelay(p, state.firstSpoonStyle || 'normal'); }
+  }
+  function scheduleFirstAiSpoon(p){
+    const t = now();
+    const style = chooseGrabStyle(p);
+    p.firstGrabStyle = style;
+    p.firstGrabAt = t + computeFirstGrabDelay(p, style);
+    p.nextActionAt = Math.min(p.nextActionAt || Infinity, p.firstGrabAt);
+  }
+  const baseProcessAi = processAi;
+  processAi = function(player, time){
+    if(player.firstGrabAt && time >= player.firstGrabAt && state?.phase === 'playing' && !isSpoonRushLive() && !player.hasSpoon && playerHasLegalFourKind(player)){
+      const style = player.firstGrabStyle || chooseGrabStyle(player);
+      player.firstGrabAt = null;
+      aiTakeSpoon(player, style);
+    }
+    baseProcessAi(player, time);
+  };
+  function chooseGrabStyle(p){ const r=Math.random(); if(p.profile.sneaky > .68 && r < .62) return 'subtle'; if(p.profile.aggression > .7 || p.profile.panic > .8) return r < .72 ? 'obvious' : 'normal'; return r < .22 ? 'subtle' : r < .78 ? 'normal' : 'obvious'; }
+  function computeFirstGrabDelay(p, style){ let delay = 380 + (1-p.profile.speed)*850 + p.profile.sneaky*260 - p.profile.aggression*180; if(style==='subtle') delay += 260; if(style==='obvious') delay -= 160; return clamp(delay * aiSpeedMultiplier(), 120, 2200); }
+  function computeNoticeDelay(p, style){ let delay = 650 + (1-p.profile.awareness)*1400 + p.profile.focus*260 + p.incoming.length*150; const max = bestRankCount(p.hand); if(max === 3) delay += 780 * p.profile.focus; if(max === 2) delay += 220 * p.profile.focus; if(style === 'subtle') delay += 760; if(style === 'obvious') delay -= 520; if(p.profile.panic > .7) delay -= 260; if(prefs.difficulty === 'easy') delay += 520; if(prefs.difficulty === 'hard') delay -= 360; return clamp(delay * (state?.humanWatching && state?.observerFast ? .28 : 1), 90, 4200); }
+
+  async function humanDraw(event){
+    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated || transient.humanBusy) return;
+    if(!sourceAvailable(h)) return;
+    const clickedCard = event?.currentTarget?.querySelector?.('.backCard') || null;
+    const visualSourceEl = clickedCard || els.drawPileCard;
+    const source = takeSourceCard(h); if(!source) return;
+    transient.humanBusy = true;
+    transient.humanDrawAt = now();
+    const from = sourceRectFor(h, source.from, visualSourceEl);
+    render();
+    const to = handTargetRect();
+    await animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'front', wait:true});
+    h.hand.push(source.card);
+    normalizeHandOrder(h);
+    transient.humanBusy = false;
+    saveGame(); render();
+  }
+  async function humanDiscard(cardId){
+    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated || transient.humanBusy || h.hand.length !== 5) return;
+    const card = h.hand.find(c => c.id === cardId); if(!card) return;
+    const next = nextActivePlayer(h.id); const from = cardRect(cardId);
+    h.hand = h.hand.filter(c => c.id !== cardId);
+    normalizeHandOrder(h);
+    if(next) next.incoming.push(card);
+    transient.humanBusy = true;
+    if(transient.humanDrawAt){ transient.humanCycleMs = transient.humanCycleMs ? (transient.humanCycleMs * .72 + (now() - transient.humanDrawAt) * .28) : (now() - transient.humanDrawAt); }
+    transient.humanDiscardAt = now();
+    render();
+    const to = pileRectFor(next?.id);
+    await animateCardFlight({card, from, to, fromFace:'front', toFace:'back', wait:true});
+    transient.humanBusy = false;
+    afterPlayerReturnedToFour(h);
+    if(state.pendingReveal) window.setTimeout(finishPendingReveal, Math.max(120, moveDuration()+40));
+    saveGame(); render();
+  }
+
+  function availableSpoons(){ return state?.spoons.filter(s => !s.takenBy) || []; }
+  function canGrabSpoon(p){
+    if(!state || state.phase !== 'playing' || !p || p.eliminated || p.hasSpoon || !availableSpoons().length) return false;
+    if(isSpoonRushLive()) return true;
+    if(p.human && !state.humanWatching) return playerHasLegalFourKind(p) || visibleHumanHasFourKind();
+    return playerHasLegalFourKind(p);
+  }
+  function humanTrySpoon(spoonId){ const h=human(); if(!h || state.phase !== 'playing' || state.humanWatching) return; if(canGrabSpoon(h)){ grabSpoon(h, spoonId, 'human'); } else { handleFalseGrab(h, spoonId); } }
+  function handleFalseGrab(p, spoonId){
+    if(!prefs.falsePenalty){ shakeSpoon(spoonId); return; }
+    state.lastFalseGrabberId = p.id; state.lastLoserId = p.id; state.lastReason = 'falseGrab'; state.pendingReveal = true; assignLetter(p); finishPendingReveal();
+  }
+  function aiTakeSpoon(p, forcedStyle){ if(!p || p.hasSpoon || !availableSpoons().length) return; const spoon = availableSpoons()[Math.floor(Math.random()*availableSpoons().length)]; grabSpoon(p, spoon.id, forcedStyle || chooseGrabStyle(p)); }
+  function grabSpoon(p, spoonId, style='normal'){
+    const spoon = state.spoons.find(s => s.id === spoonId && !s.takenBy); if(!spoon || !canGrabSpoon(p)) return;
+    spoon.takenBy = p.id; spoon.style = style; p.hasSpoon = true;
+    if(!isSpoonRushLive() || !state.spoonRush){ state.spoonRush = true; state.firstSpoonPlayerId = state.firstSpoonPlayerId || p.id; state.firstSpoonStyle = state.firstSpoonStyle || style; scheduleAllAwareness(p.id, style); }
+    animateSpoonGone(spoonId, p.id, style);
+    if(!availableSpoons().length){ state.pendingReveal = true; window.setTimeout(finishPendingReveal, Math.max(180, moveDuration()+40)); }
+    saveGame(); render();
+  }
+  function scheduleAllAwareness(firstId, style){ const t=now(); for(const p of activePlayers()){ if(p.id === firstId || p.hasSpoon) continue; if(p.human && !state.humanWatching) continue; p.spoonNoticeAt = t + computeNoticeDelay(p, style); } }
+  function completeAiFiveCardHands(){
+    if(!state) return;
+    for(const p of roundPlayers()){
+      if(!p || p.eliminated || p.human || p.hand.length !== 5) continue;
+      const discard = chooseAiDiscard(p) || p.hand[p.hand.length - 1];
+      if(!discard) continue;
+      p.hand = p.hand.filter(c => c.id !== discard.id);
+      normalizeHandOrder(p);
+      const next = nextActivePlayer(p.id);
+      if(next) next.incoming.push(discard);
+      p.nextActionAt = now() + 60;
+    }
+  }
+  function finishPendingReveal(){ if(!state || state.phase !== 'playing') return; state.pendingReveal = true; completeAiFiveCardHands(); const stillHoldingFive = roundPlayers().some(p => !p.eliminated && p.hand.length === 5); if(stillHoldingFive){ saveGame(); render(); return; } if(state.lastReason === 'falseGrab'){ beginReveal(); return; } resolveSpoonRound(); }
+  function resolveSpoonRound(){ if(!state || state.phase !== 'playing') return; state.pendingReveal = true; completeAiFiveCardHands(); const stillHoldingFive = roundPlayers().some(p => !p.eliminated && p.hand.length === 5); if(stillHoldingFive){ saveGame(); render(); return; } const loser = activePlayers().find(p => !p.hasSpoon); if(!loser) return; state.lastLoserId = loser.id; state.lastReason = 'spoons'; assignLetter(loser); beginReveal(); }
+  function assignLetter(p){ if(!p) return; if(p.letters.length < SPOONS_WORD.length) p.letters += SPOONS_WORD[p.letters.length]; if(p.letters.length >= SPOONS_WORD.length) p.eliminated = true; }
+  function beginReveal(){ stopLoops(); state.phase = 'reveal'; state.revealedIds = []; state.revealDone = false; state.revealOrder = makeRevealOrder(); transient.revealStarted = true; saveGame(); render(); runRevealSequence(); }
+  function makeRevealOrder(){ const ids = roundPlayers().map(p => p.id); const start = state.firstSpoonPlayerId || state.lastFalseGrabberId || state.lastLoserId || ids[0]; const order = []; if(ids.includes(start)) order.push(start); ids.forEach(id => { if(!order.includes(id)) order.push(id); }); return order; }
+  async function runRevealSequence(){ stopRevealTimer(); await sleep(state?.humanWatching && state?.observerFast ? 120 : 420); for(const id of state.revealOrder){ if(!state || state.phase !== 'reveal') return; if(!state.revealedIds.includes(id)) state.revealedIds.push(id); render(); await sleep(state.humanWatching && state.observerFast ? 180 : 620); } if(!state || state.phase !== 'reveal') return; state.revealDone = true; saveGame(); render(); if(state.humanWatching){ revealTimer = setTimeout(() => continueAfterReveal(), state.observerFast ? 420 : 1500); } }
+  function continueAfterReveal(){ if(!state || state.phase !== 'reveal' || !state.revealDone) return; const alive = activePlayers(); if(alive.length <= 1){ finishGame(); return; } const h = human(); if(h?.eliminated && !state.humanWatching){ openModal(els.watchModal); render(); return; } beginNextHand(); }
+
+  function render(){ if(!state){ renderEmptyBoard(); return; } renderHud(); renderSeats(); renderPassPiles(); renderSpoons(); renderHumanPanel(); renderStartControls(); renderRevealControls(); renderScores(); }
+  function renderEmptyBoard(){ els.roundChip.textContent='Spoons'; els.dealerChip.textContent='Deck: —'; els.statusChip.textContent='Home'; els.seatLayer.innerHTML=''; if(els.passPileLayer) els.passPileLayer.innerHTML=''; els.spoonCluster.innerHTML=''; els.deckCard.classList.add('emptyBack'); els.deckCard.removeAttribute('data-count'); els.deckLabel.textContent='Deck'; els.humanHand.innerHTML=''; els.drawPileCard.className='backCard emptyBack'; els.drawPileCard.removeAttribute('data-count'); els.drawPileLabel.textContent='Draw'; els.outPileCard.className='backCard emptyBack'; els.handMeta.textContent='Start a game'; els.handStartControls.classList.add('hidden'); els.revealControls.classList.add('hidden'); els.watchControls.classList.remove('open'); els.phaseBanner.classList.add('hidden'); }
+  function renderHud(){
+    els.roundChip.textContent = `Hand ${state.handNumber || 1}`;
+    els.dealerChip.textContent = `Deck: ${dealer()?.name || '—'}`;
+    let status = !state.handStarted && state.phase === 'playing' ? 'Ready' : state.pendingReveal ? 'Finish discard' : 'Playing';
+    if(state.phase === 'reveal') status = state.revealDone ? 'Reveal complete' : 'Revealing';
+    if(state.phase === 'gameOver') status = 'Game over';
+    els.statusChip.textContent = status;
+    els.deckCard.className = state.deck.length ? 'backCard' : 'backCard emptyBack';
+    if(state.deck.length) els.deckCard.dataset.count = String(state.deck.length); else els.deckCard.removeAttribute('data-count');
+    els.deckLabel.textContent = state.deck.length ? `Deck ${state.deck.length}` : 'Cycle';
+    positionDeckHub();
+    const watching = !!(state.humanWatching && state.phase !== 'splash');
+    els.watchControls.classList.toggle('open', watching);
+    els.fastForwardBtn.classList.toggle('active', !!state.observerFast);
+    els.fastForwardBtn.setAttribute('aria-pressed', state.observerFast ? 'true' : 'false');
+    if(state.phase === 'reveal'){
+      const loser = playerById(state.lastLoserId); const letter = loser ? loser.letters || '—' : '—';
+      let msg = loser ? `${loser.name} gets ${letter.slice(-1)} (${letter || '—'})` : 'Reveal';
+      if(state.lastReason === 'falseGrab') msg = loser ? `${loser.name} gets ${letter.slice(-1)} for a false grab` : 'False grab';
+      els.phaseBanner.textContent = msg; els.phaseBanner.classList.remove('hidden');
+    } else { els.phaseBanner.classList.add('hidden'); }
+  }
+  function renderSeats(){
+    const active = state.phase === 'reveal' ? roundPlayers() : activePlayers();
+    const displayIds = new Set(active.map(p => p.id));
+    const html = state.players.map(p => {
+      if(!displayIds.has(p.id)) return '';
+      if(p.eliminated && state.phase !== 'reveal') return '';
+      const hideHumanBoard = p.human && isHumanActive() && state.phase === 'playing' && !state.humanWatching;
+      const pos = seatPosition(p, active);
+      const isDealer = p.id === state.dealerId && !p.eliminated;
+      const current = state.handStarted && (p.hand.length === 5 || sourceAvailable(p));
+      const reveal = state.phase === 'reveal' && state.revealedIds.includes(p.id);
+      const watch = state.humanWatching && !p.human && state.phase === 'playing';
+      const showFaces = reveal || watch;
+      const displayHand = orderedHand(p.hand);
+      const cards = (showFaces ? displayHand : displayHand.slice(0, Math.min(displayHand.length, 4))).map(c => showFaces ? cardHtml(c, {mini:true, watch:watch, flash:false, glow:state.firstSpoonPlayerId===p.id, loser:state.lastLoserId===p.id}) : backHtml({mini:true})).join('');
+      const queue = p.incoming?.length || 0;
+      const pile = queue ? `<div class="seatPile" id="pile-${p.id}"><div class="backCard"></div><span class="seatPileCount">${queue}</span></div>` : `<div class="seatPile" id="pile-${p.id}"></div>`;
+      return `<div class="seat ${pos} ${p.human?'human':''} ${hideHumanBoard?'boardHidden':''} ${isDealer?'dealer':''} ${current?'current':''} ${p.eliminated?'eliminated':''}" id="seat-${p.id}" data-player="${p.id}"><div class="seatName"><span class="seatNameText">${escapeHtml(p.name)}</span><span class="letterPill">${escapeHtml(p.letters || '—')}</span>${queue?`<span class="queuePill">${queue}</span>`:''}</div><div class="seatCards ${reveal?'revealedCards':''}">${cards || backHtml({mini:true,empty:true})}</div>${pile}</div>`;
+    }).join('');
+    els.seatLayer.innerHTML = html;
+  }
+  function seatPosition(p, active){
+    if(p.human && !p.eliminated) return 'pos-bottom';
+    const ais = active.filter(x => !x.human);
+    if(!isHumanActive()){
+      const idx = ais.findIndex(x=>x.id===p.id), count=ais.length;
+      const maps = {2:['pos-left','pos-right'],3:['pos-left','pos-top','pos-right'],4:['pos-leftLow','pos-leftHigh','pos-rightHigh','pos-rightLow']};
+      return (maps[count] || maps[4])[idx] || 'pos-top';
+    }
+    const idx = ais.findIndex(x=>x.id===p.id), count=ais.length;
+    const maps = {2:['pos-leftHigh','pos-rightHigh'],3:['pos-left','pos-top','pos-right'],4:['pos-leftLow','pos-leftHigh','pos-rightHigh','pos-rightLow']};
+    return (maps[count] || maps[4])[idx] || 'pos-top';
+  }
+  function renderPassPiles(){
+    if(!els.passPileLayer) return;
+    if(!state || !state.players?.length || state.phase === 'gameOver'){ els.passPileLayer.innerHTML = ''; return; }
+    const players = state.phase === 'reveal' ? roundPlayers() : activePlayers();
+    if(!players.length){ els.passPileLayer.innerHTML = ''; return; }
+    const ids = players.map(p => p.id);
+    els.passPileLayer.innerHTML = ids.map(targetId => {
+      const target = playerById(targetId); if(!target) return '';
+      const prevId = previousActivePlayer(targetId)?.id;
+      const pos = passPilePosition(prevId, targetId, players);
+      const count = target.incoming?.length || 0;
+      const hasCards = count > 0;
+      const humanDrawable = target.human && !state.humanWatching && state.phase === 'playing' && state.handStarted && !state.pendingReveal && !transient.humanBusy && target.hand.length === 4 && hasCards && !(target.id === state.dealerId && state.deck.length);
+      const label = 'PASS';
+      return `<button class="passPile ${hasCards?'':'empty'} ${humanDrawable?'humanDrawable':''}" id="passpile-${target.id}" data-passpile="${target.id}" type="button" aria-label="${escapeHtml(target.name)} draw pile" style="left:${pos.x}%;top:${pos.y}%"><div class="backCard ${hasCards?'':'emptyBack'}" ${hasCards?`data-count="${count}"`:''}></div>${hasCards?`<span class="passPileCount">${count}</span>`:''}<span class="passPileLabel">${label}</span></button>`;
+    }).join('');
+    els.passPileLayer.querySelectorAll('[data-passpile="p0"]').forEach(btn => btn.addEventListener('click', humanDraw));
+  }
+  function previousActivePlayer(playerId){
+    const players = state?.players?.filter(p => !p.eliminated) || [];
+    const i = players.findIndex(p => p.id === playerId);
+    if(i < 0 || !players.length) return null;
+    return players[(i - 1 + players.length) % players.length];
+  }
+  function seatPointFor(playerId, playersOverride=null){
+    const p = playerById(playerId);
+    if(p?.human && isHumanActive() && state?.phase === 'playing' && !state?.humanWatching) return {x:50,y:98};
+    const players = playersOverride || (state?.phase === 'reveal' ? roundPlayers() : activePlayers());
+    const pos = p ? seatPosition(p, players) : 'pos-top';
+    const map = {posBottom:{x:50,y:98},'pos-bottom':{x:50,y:98},'pos-top':{x:50,y:14},'pos-left':{x:18,y:50},'pos-right':{x:82,y:50},'pos-leftLow':{x:18,y:68},'pos-leftHigh':{x:18,y:31},'pos-rightLow':{x:82,y:68},'pos-rightHigh':{x:82,y:31}};
+    return map[pos] || {x:50,y:50};
+  }
+  function passPilePosition(prevId, targetId, playersOverride=null){
+    const a = seatPointFor(prevId, playersOverride), b = seatPointFor(targetId, playersOverride);
+    let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    // Nudge pile toward center so it sits in the table lane, not on top of seats or the human hand panel.
+    x = x * .82 + 50 * .18;
+    y = y * .82 + 50 * .18;
+    y = clamp(y, 20, 82);
+    x = clamp(x, 18, 82);
+    return {x,y};
+  }
+
+  function deckHubPosition(){
+    const d = dealer();
+    if(!d) return {x:50,y:50};
+    if(d.human && isHumanActive() && state?.phase === 'playing' && !state?.humanWatching) return {x:77,y:86};
+    const players = state.phase === 'reveal' ? roundPlayers() : activePlayers();
+    const prev = previousActivePlayer(d.id) || d;
+    const a = seatPointFor(prev.id, players);
+    const b = seatPointFor(d.id, players);
+    const mid = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+    let vx = mid.x - 50, vy = mid.y - 50;
+    if(Math.hypot(vx, vy) < 7){ const dealerPoint = seatPointFor(d.id, players); vx = dealerPoint.x - 50; vy = dealerPoint.y - 50; }
+    const len = Math.max(1, Math.hypot(vx, vy));
+    const ux = vx / len, uy = vy / len;
+    const passPositions = players.map(target => {
+      const previous = previousActivePlayer(target.id);
+      return previous ? passPilePosition(previous.id, target.id, players) : null;
+    }).filter(Boolean);
+    const seatPositions = players.map(p => seatPointFor(p.id, players));
+    const candidates = [];
+    for(const outward of [14,18,10,22,6,26,0]){
+      candidates.push({x:mid.x + ux*outward, y:mid.y + uy*outward});
+    }
+    const px = -uy, py = ux;
+    for(const side of [-1,1]){
+      for(const offset of [8,12,16]) candidates.push({x:mid.x + ux*14 + px*offset*side, y:mid.y + uy*14 + py*offset*side});
+    }
+    function score(pt){
+      const c = {x:clamp(pt.x,16,84), y:clamp(pt.y,16,84)};
+      const all = [...passPositions, ...seatPositions, {x:50,y:50}];
+      let minDist = Math.min(...all.map(o => Math.hypot((c.x-o.x)*1.08, c.y-o.y)));
+      // Keep it on the table lane, but out from the middle spoons.
+      const ring = Math.abs(Math.hypot(c.x-50,c.y-50) - 31);
+      return minDist * 3 - ring;
+    }
+    let best = candidates[0], bestScore = -Infinity;
+    for(const c of candidates){ const sc = score(c); if(sc > bestScore){ best = c; bestScore = sc; } }
+    return {x:clamp(best.x,16,84), y:clamp(best.y,16,84)};
+  }
+  function positionDeckHub(){
+    if(!els.deckHub) return;
+    const d = dealer();
+    const hidden = !state || state.phase === 'gameOver' || !state.deck?.length || (d?.human && isHumanActive() && state.phase === 'playing' && !state.humanWatching);
+    els.deckHub.classList.toggle('hidden', !!hidden);
+    const pos = deckHubPosition();
+    els.deckHub.style.left = `${pos.x}%`;
+    els.deckHub.style.top = `${pos.y}%`;
+  }
+
+
+  function renderSpoons(){
+    const spoons = state.spoons || [];
+    const n = spoons.length || Math.max(0, activeCount()-1);
+    els.spoonCluster.innerHTML = spoons.map((s,i) => {
+      const angle = 0;
+      const x = (i - (n - 1) / 2) * 38;
+      const y = 0;
+      const taken = !!s.takenBy;
+      const cls = ['spoon', taken?'taken':'', s.style==='obvious'?'obvious':'', transient.shakeSpoonId===s.id?'invalid':''].filter(Boolean).join(' ');
+      return `<button class="${cls}" id="spoon-${s.id}" data-spoon="${s.id}" type="button" aria-label="Spoon" style="--r:${angle}deg;transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) rotate(${angle}deg)"></button>`;
+    }).join('');
+    els.spoonCluster.querySelectorAll('[data-spoon]').forEach(btn => btn.addEventListener('click', () => humanTrySpoon(btn.dataset.spoon)));
+  }
+  function renderHumanPanel(){
+    const h = human(); const active = !!(h && !h.eliminated && !state.humanWatching && state.phase === 'playing');
+    els.humanPanel.classList.toggle('disabled', !active);
+    const drawCount = h ? sourceCount(h) : 0;
+    els.drawPileCard.className = drawCount ? 'backCard' : 'backCard emptyBack';
+    if(drawCount) els.drawPileCard.dataset.count = String(drawCount); else els.drawPileCard.removeAttribute('data-count');
+    els.drawPileLabel.textContent = h?.id === state.dealerId && state.deck.length ? 'Deck' : 'Draw';
+    els.drawBtn.disabled = !(active && state.handStarted && !state.pendingReveal && !transient.humanBusy && h.hand.length === 4 && drawCount > 0);
+    els.handMeta.textContent = !h ? 'No player' : h.eliminated ? 'You are out' : state.humanWatching ? 'Watching' : !state.handStarted ? 'Press Start Hand' : state.pendingReveal && h.hand.length === 5 ? 'Discard to reveal' : h.hand.length === 5 ? 'Tap a card to pass' : state.pendingReveal ? 'Hand ending' : 'Tap draw pile';
+    els.humanHand.classList.toggle('canDiscard', active && state.handStarted && h?.hand.length === 5 && !transient.humanBusy);
+    els.humanHand.innerHTML = orderedHand(h?.hand || []).map(c => cardHtml(c,{human:true,pending:h.hand.length===5})).join('');
+    els.humanHand.querySelectorAll('[data-cardid]').forEach(card => card.addEventListener('click', () => humanDiscard(card.dataset.cardid)));
+    const next = h && nextActivePlayer(h.id); const count = next?.incoming?.length || 0;
+    els.outPileCard.className = count ? 'backCard' : 'backCard emptyBack';
+    if(count) els.outPileCard.dataset.count = String(count); else els.outPileCard.removeAttribute('data-count');
+  }
+  function renderStartControls(){
+    const show = !!(state && state.phase === 'playing' && !state.handStarted && !state.humanWatching);
+    els.handStartControls.classList.toggle('hidden', !show);
+  }
+  function renderRevealControls(){
+    const show = state.phase === 'reveal' && state.revealDone && !state.humanWatching;
+    els.revealControls.classList.toggle('hidden', !show);
+    if(show){ const h = human(); els.continueHandBtn.textContent = h?.eliminated && activePlayers().length > 1 ? 'Continue' : activePlayers().length <= 1 ? 'Finish Game' : 'Next Hand'; }
+  }
+  function renderScores(){
+    if(!els.scoreList || !state){ els.scoreList && (els.scoreList.innerHTML='<p class="smallHelp">No game yet.</p>'); return; }
+    els.scoreList.innerHTML = state.players.map((p,i) => `<div class="scoreRow"><div class="rankNum">${i+1}</div><div class="rankName">${escapeHtml(p.name)}${p.eliminated?' <small>OUT</small>':''}</div><div class="rankPts">${escapeHtml(p.letters || '—')}</div></div>`).join('');
+  }
+
+  function cardHtml(card,{mini=false,human=false,pending=false,watch=false,flash=false,glow=false,loser=false}={}){ const cls=['card',pending?'pendingCard':'',watch?'watchPeek':'',flash?'revealedFlash':'',glow?'fourKindGlow':'',loser?'loserGlow':''].filter(Boolean).join(' '); return `<div class="${cls}" data-cardid="${escapeHtml(card.id)}" data-rank="${escapeHtml(card.rank)}" data-suit="${escapeHtml(card.suit)}"><div class="cornerIndex"><span class="cornerRank">${escapeHtml(card.rank)}</span><span class="cornerSuit">${escapeHtml(card.suit)}</span></div><div class="cardCenter">${escapeHtml(card.rank)}</div><div class="suitLine">${escapeHtml(card.suit)}</div></div>`; }
+  function backHtml({empty=false}={}){ return `<div class="backCard ${empty?'emptyBack':''}"></div>`; }
+
+  function sourceRectFor(p, source, overrideEl=null){
+    if(overrideEl) return cardAnchorRect(overrideEl, p?.human ? 44 : 34, p?.human ? 62 : 48);
+    if(source === 'deck' && p?.human && !state?.humanWatching) return cardAnchorRect(els.drawPileCard, 44, 62);
+    if(source === 'deck') return cardAnchorRect(els.deckCard, p?.human ? 44 : 34, p?.human ? 62 : 48);
+    return pileRectFor(p?.id);
+  }
+  function seatRectFor(id){ const p = playerById(id); const el = $(`seat-${id}`); if(p?.human && isHumanActive() && state?.phase === 'playing' && !state?.humanWatching) return handTargetRect(); return cardAnchorRect(el || els.table, p?.human ? 48 : 34, p?.human ? 68 : 48); }
+  function pileRectFor(id){ if(!id) return cardAnchorRect(els.table,44,62); const el = $(`passpile-${id}`); if(el) return cardAnchorRect(el, playerById(id)?.human ? 44 : 34, playerById(id)?.human ? 62 : 48); if(id === 'p0' && !state?.humanWatching) return cardAnchorRect(els.drawPileCard,44,62); const p = playerById(id); return cardAnchorRect($(`seat-${id}`) || els.table, p?.human ? 44 : 34, p?.human ? 62 : 48); }
+  function handTargetRect(){ const r=els.humanHand.getBoundingClientRect(); const cardW = clamp(Math.min(58, Math.max(43, window.innerWidth*.136)), 43, 58); const cardH = cardW * 1.416; return {left:r.left + Math.min(Math.max(12, r.width*.74), Math.max(12, r.width-cardW-8)), top:r.top + r.height*.5 - cardH/2, width:cardW, height:cardH}; }
+  function cardRect(id){ const el = els.humanHand.querySelector(`[data-cardid="${CSS.escape(id)}"]`); return cardAnchorRect(el || els.humanHand,48,68); }
+  function rectOf(el){ const r = el?.getBoundingClientRect?.() || {left:window.innerWidth/2-24,top:window.innerHeight/2-34,width:48,height:68}; return {left:r.left,top:r.top,width:r.width || 48,height:r.height || 68}; }
+  function cardAnchorRect(el, width=48, height=68){ const r = el?.getBoundingClientRect?.() || {left:window.innerWidth/2-width/2,top:window.innerHeight/2-height/2,width,height}; const cx = r.left + (r.width || width)/2; const cy = r.top + (r.height || height)/2; return {left:cx-width/2, top:cy-height/2, width, height}; }
+  function animateCardFlight({card, from, to, fromFace='back', toFace='back', wait=false}){
+    if(!from) from = {left:window.innerWidth/2-24,top:window.innerHeight/2-34,width:48,height:68}; if(!to) to = from;
+    from = {...from, width:from.width || 48, height:from.height || 68}; to = {...to, width:to.width || from.width, height:to.height || from.height};
+    const dur = moveDuration();
+    const node = document.createElement('div'); node.className = `flightCard ${dur < 160 ? 'fast' : ''}`; node.style.transitionDuration = `${dur}ms`; node.style.width = `${from.width}px`; node.style.height = `${from.height}px`; node.style.setProperty('--flight-card-w', `${from.width}px`); node.style.setProperty('--flight-card-h', `${from.height}px`); node.style.transform = `translate3d(${from.left}px,${from.top}px,0)`;
+    const shell = document.createElement('div'); shell.className='flightShell'; shell.innerHTML = fromFace === 'front' ? cardHtml(card) : backHtml(); node.appendChild(shell); els.motionLayer.appendChild(node);
+    const finish = () => { node.remove(); };
+    requestAnimationFrame(() => {
+      node.style.width = `${to.width}px`; node.style.height = `${to.height}px`; node.style.transform = `translate3d(${to.left}px,${to.top}px,0)`;
+      if(fromFace !== toFace){ setTimeout(() => { shell.style.transform='rotateY(88deg)'; setTimeout(() => { if(toFace === 'front'){ node.style.setProperty('--flight-card-w', `${to.width}px`); node.style.setProperty('--flight-card-h', `${to.height}px`); } shell.innerHTML = toFace === 'front' ? cardHtml(card) : backHtml(); shell.style.transform='rotateY(0deg)'; }, Math.max(70, dur*.18)); }, Math.max(55, dur*.34)); }
+      setTimeout(finish, dur + 150);
+    });
+    return wait ? sleep(dur + 70) : Promise.resolve();
+  }
+  function animateSpoonGone(spoonId, playerId, style){
+    const spoon = $(`spoon-${spoonId}`); if(!spoon) return;
+    if(prefs.spoonCue === 'hidden' || style === 'subtle') return;
+    const from = rectOf(spoon), to = seatRectFor(playerId);
+    const clone = document.createElement('div'); clone.className='spoonCueFlight'; clone.style.left=`${from.left}px`; clone.style.top=`${from.top}px`; clone.style.width=`${from.width}px`; clone.style.height=`${from.height}px`; clone.innerHTML='<div class="spoon obvious"></div>'; document.body.appendChild(clone);
+    clone.style.transition = `transform ${prefs.spoonCue==='obvious'?260:170}ms cubic-bezier(.2,.78,.18,1), opacity 170ms ease`;
+    requestAnimationFrame(()=>{ clone.style.transform=`translate(${to.left-from.left}px,${to.top-from.top}px) scale(.35)`; clone.style.opacity='0'; setTimeout(()=>clone.remove(),360); });
+  }
+  function shakeSpoon(spoonId){ transient.shakeSpoonId = spoonId; renderSpoons(); setTimeout(()=>{ transient.shakeSpoonId=null; renderSpoons(); },240); }
+
+  function toast(message){ clearTimeout(toastTimer); els.toast.textContent = message; els.toast.classList.remove('show'); void els.toast.offsetWidth; els.toast.classList.add('show'); toastTimer=setTimeout(()=>els.toast.classList.remove('show'),1600); }
+
+  function toggleInlineUpdatePanel(){ els.drawerInlineUpdate.classList.toggle('collapsed'); openDrawer(); if(!els.drawerInlineUpdate.classList.contains('collapsed')) setTimeout(() => checkForUpdate({quiet:true}), 80); }
+  function appVersionLabel(){ return VERSION_LABEL; }
+  function normalizeVersion(v){ return String(v||'').trim().replace(/^v/i,''); }
+  function versionParts(v){ return normalizeVersion(v).split('.').map(n=>Number(n)||0); }
+  function isRemoteNewer(remote){ const a=versionParts(remote), b=versionParts(VERSION); for(let i=0;i<Math.max(a.length,b.length);i++){ if((a[i]||0)>(b[i]||0)) return true; if((a[i]||0)<(b[i]||0)) return false; } return false; }
+  function displayVersion(v){ const n=normalizeVersion(v); if(!n) return 'Unknown'; const major = n.split('.')[0]; return `v${major}`; }
+  function setUpdateStatus(message,kind=''){ els.updateStatusText.textContent = message; els.updateStatusText.classList.toggle('updateFresh', kind==='fresh'); els.updateStatusText.classList.toggle('updateStale', kind==='stale'); }
+  async function fetchRemoteVersion(){ const response=await fetch(`./version.json?ts=${Date.now()}`,{cache:'no-store'}); if(!response.ok) throw new Error('Version check failed'); const data=await response.json(); return data.version || data.label || data.appVersion || data.build; }
+  function renderUpdateUi(){ els.versionPillBtn.classList.toggle('update', updateIsAvailable); els.applyUpdateBtn.classList.toggle('hidden', !updateIsAvailable); }
+  function showUpdatePrompt(remote){ const normalized=normalizeVersion(remote); if(!normalized || dismissedUpdateVersion===normalized) return; els.updateToastText.textContent = `A newer version (${displayVersion(normalized)}) is available.`; els.updateToast.classList.remove('hidden'); }
+  function dismissUpdatePrompt(){ dismissedUpdateVersion = latestRemoteVersion ? normalizeVersion(latestRemoteVersion) : dismissedUpdateVersion; els.updateToast.classList.add('hidden'); }
+  async function checkForUpdate({quiet=false,auto=false}={}){ if(!auto) setUpdateStatus('Checking for updates…'); lastAutoUpdateCheck=Date.now(); try{ const remote=await fetchRemoteVersion(); latestRemoteVersion=remote; if(remote && isRemoteNewer(remote)){ updateIsAvailable=true; renderUpdateUi(); setUpdateStatus(`Update available: ${displayVersion(remote)}.`,'stale'); showUpdatePrompt(remote); if(!quiet && !auto) toast('Update available.'); return true; } updateIsAvailable=false; renderUpdateUi(); setUpdateStatus(`Spoons ${appVersionLabel()} is current.`,'fresh'); els.updateToast.classList.add('hidden'); if(!quiet && !auto) toast('App is up to date.'); return false; }catch(err){ if(!auto) setUpdateStatus('Could not check for updates.'); if(!quiet && !auto) toast('Update check failed.'); return false; } }
+  async function clearAppCaches(){ if(!('caches' in window)) return; const keys=await caches.keys(); await Promise.all(keys.filter(k=>k.startsWith('spoons-pwa-')).map(k=>caches.delete(k))); }
+  async function applyLatestVersion(){ if(applyingUpdateNow) return; applyingUpdateNow=true; setUpdateStatus('Applying update…'); try{ await clearAppCaches(); const reg = await navigator.serviceWorker?.getRegistration?.(); if(reg){ await reg.update(); if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); } window.location.reload(); }catch(err){ applyingUpdateNow=false; setUpdateStatus('Could not apply update.'); toast('Update failed.'); } }
+  function registerServiceWorker(){ if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').catch(()=>{}); } }
+  function wireServiceWorkerUpdates(){ if(!('serviceWorker' in navigator)) return; navigator.serviceWorker.addEventListener('controllerchange', () => { if(applyingUpdateNow) return; applyingUpdateNow=true; window.location.reload(); }); }
+  function startAutomaticUpdateChecks(){ setUpdateStatus(`Spoons ${appVersionLabel()} is running.`); checkForUpdate({quiet:true,auto:true}); clearInterval(updateCheckTimer); updateCheckTimer=setInterval(()=>checkForUpdate({quiet:true,auto:true}), 10*60*1000); const maybe=()=>{ if(Date.now()-lastAutoUpdateCheck>90*1000) checkForUpdate({quiet:true,auto:true}); }; window.addEventListener('focus', maybe); document.addEventListener('visibilitychange', () => { if(!document.hidden) maybe(); }); }
+})();
+</script>
+</body>
+</html>
