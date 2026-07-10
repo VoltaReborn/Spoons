@@ -99,7 +99,7 @@
 <script>
 (() => {
   'use strict';
-  const VERSION = '1.0.11';
+  const VERSION = '1.0.12';
   const VERSION_LABEL = 'v1';
   const SAVE_KEY = 'spoonsPwa.save.v1';
   const PREF_KEY = 'spoonsPwa.prefs.v1';
@@ -124,7 +124,7 @@
   let lastAutoUpdateCheck = 0;
   let dismissedUpdateVersion = null;
   let drawerTapClickUntil = 0;
-  const transient = {humanBusy:false, shakeSpoonId:null, revealStarted:false, humanDrawAt:0, humanDiscardAt:0, humanCycleMs:900};
+  const transient = {humanBusy:false, shakeSpoonId:null, revealStarted:false, humanDrawAt:0, humanDiscardAt:0, humanCycleMs:900, inputGuardUntil:0, aiFlightBudgetAt:0, aiFlightBudget:0};
 
   const $ = id => document.getElementById(id);
   const now = () => performance.now();
@@ -141,6 +141,7 @@
   function human(){ return state?.players.find(p => p.human); }
   function playerById(id){ return state?.players.find(p => p.id === id); }
   function nextActivePlayer(playerId){ const ids = state.players.filter(p => !p.eliminated).map(p => p.id); const i = ids.indexOf(playerId); return playerById(ids[(i + 1) % ids.length]); }
+  function previousActivePlayer(playerId){ const ids = state.players.filter(p => !p.eliminated).map(p => p.id); const i = ids.indexOf(playerId); return playerById(ids[(i - 1 + ids.length) % ids.length]); }
   function dealer(){ return playerById(state.dealerId) || activePlayers()[0]; }
   function isHumanActive(){ const h=human(); return !!(h && !h.eliminated); }
   function moveDuration(){ return state?.humanWatching && state?.observerFast ? 95 : 320; }
@@ -171,7 +172,7 @@
     els.confirmNewGame.addEventListener('click', startNewGameFromSetup);
     els.setupFalsePenalty.addEventListener('click', () => { prefs.falsePenalty = !prefs.falsePenalty; syncSettingsUi(); savePrefs(); });
     els.newGameMenuBtn.addEventListener('click', openSetup);
-    els.drawBtn.addEventListener('click', humanDraw);
+    els.drawBtn.addEventListener('pointerdown', humanDraw, {passive:false});
     els.startHandBtn.addEventListener('click', startCurrentHand);
     els.continueHandBtn.addEventListener('click', continueAfterReveal);
     els.closeDrawer.addEventListener('click', closeDrawer);
@@ -379,7 +380,7 @@
   function showSplashShell(){ closeDrawer(); document.body.classList.add('splashing'); stopLoops(); primeSplashForTransition(); els.splash.style.transform=''; els.splash.classList.remove('hidden'); updateContinueVisibility(); renderEmptyBoard(); }
   function exitToSplash(clearSave=false){ stopLoops(); stopRevealTimer(); closeModal(els.watchModal); closeModal(els.gameOverModal); if(clearSave){ localStorage.removeItem(SAVE_KEY); state = null; } showSplashShell(); }
 
-  function startCurrentHand(){ if(!state || state.phase !== 'playing' || state.handStarted) return; state.handStarted = true; transient.humanDrawAt = 0; transient.humanDiscardAt = 0; transient.humanCycleMs = 900; state.players.forEach(p => { if(!p.human) p.nextActionAt = now() + rand(360,780) * aiSpeedMultiplier(); }); saveGame(); render(); startLoops(); }
+  function startCurrentHand(){ if(!state || state.phase !== 'playing' || state.handStarted) return; state.handStarted = true; transient.humanDrawAt = 0; transient.humanDiscardAt = 0; transient.humanCycleMs = 900; state.players.forEach(p => { if(!p.human) p.nextActionAt = now() + rand(560,1050) * aiSpeedMultiplier(); }); saveGame(); render(); startLoops(); }
   function startLoops(){ stopLoops(); if(!state || state.phase !== 'playing' || !state.handStarted) return; tickTimer = setInterval(gameTick, 70); }
   function stopLoops(){ if(tickTimer){ clearInterval(tickTimer); tickTimer = null; } }
   function stopRevealTimer(){ if(revealTimer){ clearTimeout(revealTimer); revealTimer = null; } }
@@ -397,14 +398,14 @@
     if(state.pendingReveal && p.hand.length !== 5){ p.nextActionAt = t + 80; return; }
     if(p.hand.length === 4){
       const source = takeSourceCard(p);
-      if(!source){ p.nextActionAt = t + rand(180,380) * aiSpeedMultiplier(); return; }
+      if(!source){ p.nextActionAt = t + rand(260,560) * aiSpeedMultiplier(); return; }
       const from = sourceRectFor(p, source.from);
       p.hand.push(source.card);
       normalizeHandOrder(p);
       p.nextActionAt = t + aiThinkDelay(p);
-      render();
+      render({preserveHumanHand:true});
       const to = seatRectFor(p.id);
-      animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'back'});
+      if(shouldAnimateAi(p, 'draw')) animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'back', ai:true});
       saveGame();
       return;
     }
@@ -416,9 +417,9 @@
       const next = nextActivePlayer(p.id);
       if(next) next.incoming.push(discard);
       const from = seatRectFor(p.id);
-      render();
+      render({preserveHumanHand:true});
       const to = pileRectFor(next?.id);
-      animateCardFlight({card:discard, from, to, fromFace:'back', toFace:'back'});
+      if(shouldAnimateAi(p, 'discard', next)) animateCardFlight({card:discard, from, to, fromFace:'back', toFace:'back', ai:true});
       afterPlayerReturnedToFour(p);
       if(state.pendingReveal) window.setTimeout(finishPendingReveal, Math.max(120, moveDuration()+40));
       p.nextActionAt = t + aiActionGap(p);
@@ -436,40 +437,57 @@
   function sourceCount(p){ if(!p) return 0; if(p.id === state.dealerId && state.deck.length) return state.deck.length; return p.incoming.length; }
   function drawSourceKind(p){ if(!p) return 'incoming'; return p.id === state.dealerId && state.deck.length ? 'deck' : 'incoming'; }
   function humanPaceFactor(){
-    const cycle = clamp(transient.humanCycleMs || 900, 520, 1700);
-    // Faster human play should make AIs feed cards a bit faster, but not machine-gun fast.
-    return clamp(cycle / 950, .72, 1.35);
+    const cycle = clamp(transient.humanCycleMs || 950, 480, 1800);
+    // Human speed nudges the table, but never lets the AI turn into a blur.
+    return clamp(cycle / 980, .82, 1.38);
+  }
+  function humanDecisionFactor(){
+    const h = human();
+    return h && !state.humanWatching && h.hand?.length === 5 ? 1.42 : 1;
   }
   function queuePressureForNext(p){
     const next = nextActivePlayer(p.id);
     if(!next) return 1;
     const count = next.incoming?.length || 0;
     if(next.human && !state.humanWatching){
-      if(count <= 0) return .58;
-      if(count === 1) return .84;
-      if(count === 2) return 1.02;
-      if(count === 3) return 1.25;
-      return 1.75;
+      // Aim for the user's draw pile to hover around 1–3 cards: hurry only when empty, brake hard once stocked.
+      if(count <= 0) return .70;
+      if(count === 1) return .98;
+      if(count === 2) return 1.16;
+      if(count === 3) return 1.55;
+      return 2.35;
     }
-    if(count <= 0) return .82;
-    if(count === 1) return .95;
-    if(count === 2) return 1.08;
-    if(count === 3) return 1.28;
-    return 1.62;
+    if(count <= 0) return .94;
+    if(count === 1) return 1.08;
+    if(count === 2) return 1.28;
+    if(count === 3) return 1.62;
+    return 2.10;
   }
   function aiThinkDelay(p){
     if(state.pendingReveal) return 40;
     const pressure = queuePressureForNext(p);
     const pace = humanPaceFactor();
-    const base = 340 + (1 - p.profile.speed) * 520;
-    return clamp(base * pressure * pace, 190, 1150) * aiSpeedMultiplier();
+    const base = 620 + (1 - p.profile.speed) * 720;
+    return clamp(base * pressure * pace * humanDecisionFactor(), 360, 2100) * aiSpeedMultiplier();
   }
   function aiActionGap(p){
     if(state.pendingReveal) return 35;
     const pressure = queuePressureForNext(p);
     const pace = humanPaceFactor();
-    const base = 260 + (1 - p.profile.speed) * 430;
-    return clamp(base * pressure * pace, 140, 950) * aiSpeedMultiplier();
+    const base = 500 + (1 - p.profile.speed) * 650;
+    return clamp(base * pressure * pace * humanDecisionFactor(), 280, 1850) * aiSpeedMultiplier();
+  }
+  function shouldAnimateAi(p, kind, next=null){
+    if(state?.humanWatching && state?.observerFast) return false;
+    const target = next || nextActivePlayer(p.id);
+    if(kind === 'discard' && target?.human && !state.humanWatching) return true;
+    const activeFlights = els.motionLayer ? els.motionLayer.querySelectorAll('.flightCard.aiFlight').length : 0;
+    if(activeFlights >= 5) return false;
+    const t = now();
+    if(!transient.aiFlightBudgetAt || t - transient.aiFlightBudgetAt > 550){ transient.aiFlightBudgetAt = t; transient.aiFlightBudget = 3; }
+    if(transient.aiFlightBudget <= 0) return false;
+    transient.aiFlightBudget -= 1;
+    return true;
   }
   function chooseAiDiscard(p){
     const cards = [...p.hand]; if(cards.length !== 5) return cards[0];
@@ -541,47 +559,43 @@
   function computeNoticeDelay(p, style){ let delay = 650 + (1-p.profile.awareness)*1400 + p.profile.focus*260 + p.incoming.length*150; const max = bestRankCount(p.hand); if(max === 3) delay += 780 * p.profile.focus; if(max === 2) delay += 220 * p.profile.focus; if(style === 'subtle') delay += 760; if(style === 'obvious') delay -= 520; if(p.profile.panic > .7) delay -= 260; if(prefs.difficulty === 'easy') delay += 520; if(prefs.difficulty === 'hard') delay -= 360; return clamp(delay * (state?.humanWatching && state?.observerFast ? .28 : 1), 90, 4200); }
 
   async function humanDraw(event){
-    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated || transient.humanBusy) return;
+    if(event?.cancelable) event.preventDefault();
+    const t = now();
+    if(t < (transient.inputGuardUntil || 0)) return;
+    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated) return;
     if(!sourceAvailable(h)) return;
+    transient.inputGuardUntil = t + 45;
     const clickedCard = event?.currentTarget?.querySelector?.('.backCard') || null;
     const visualSourceEl = clickedCard || els.drawPileCard;
     const source = takeSourceCard(h); if(!source) return;
     transient.humanDrawAt = now();
-    transient.humanLandingCardId = source.card.id;
     const from = sourceRectFor(h, source.from, visualSourceEl);
     h.hand.push(source.card);
     normalizeHandOrder(h);
     render();
     const to = cardRect(source.card.id);
-    animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'front', wait:false});
-    window.setTimeout(() => {
-      if(transient.humanLandingCardId === source.card.id){
-        transient.humanLandingCardId = null;
-        render();
-      }
-    }, Math.min(120, Math.max(70, moveDuration() * .34)));
+    animateCardFlight({card:source.card, from, to, fromFace:'back', toFace:'front', wait:false, human:true});
     saveGame();
   }
   async function humanDiscard(cardId){
-    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated || transient.humanBusy || h.hand.length !== 5) return;
+    const t = now();
+    if(t < (transient.inputGuardUntil || 0)) return;
+    const h = human(); if(!state || state.phase !== 'playing' || !state.handStarted || state.humanWatching || !h || h.eliminated || h.hand.length !== 5) return;
     const card = h.hand.find(c => c.id === cardId); if(!card) return;
-    if(transient.humanLandingCardId === cardId) transient.humanLandingCardId = null;
-    const next = nextActivePlayer(h.id); const from = cardRect(cardId);
-    transient.humanBusy = true;
-    transient.humanLeavingCardId = cardId;
-    if(transient.humanDrawAt){ transient.humanCycleMs = transient.humanCycleMs ? (transient.humanCycleMs * .72 + (now() - transient.humanDrawAt) * .28) : (now() - transient.humanDrawAt); }
+    transient.inputGuardUntil = t + 55;
+    const next = nextActivePlayer(h.id);
+    const from = cardRect(cardId);
+    if(transient.humanDrawAt){ transient.humanCycleMs = transient.humanCycleMs ? (transient.humanCycleMs * .68 + (now() - transient.humanDrawAt) * .32) : (now() - transient.humanDrawAt); }
     transient.humanDiscardAt = now();
-    render();
-    const to = pileRectFor(next?.id);
-    await animateCardFlight({card, from, to, fromFace:'front', toFace:'back', wait:true});
     h.hand = h.hand.filter(c => c.id !== cardId);
     normalizeHandOrder(h);
     if(next) next.incoming.push(card);
-    transient.humanLeavingCardId = null;
-    transient.humanBusy = false;
     afterPlayerReturnedToFour(h);
-    if(state.pendingReveal) window.setTimeout(finishPendingReveal, Math.max(120, moveDuration()+40));
-    saveGame(); render();
+    saveGame();
+    render();
+    const to = pileRectFor(next?.id);
+    animateCardFlight({card, from, to, fromFace:'front', toFace:'back', wait:false, human:true});
+    if(state.pendingReveal) window.setTimeout(finishPendingReveal, 60);
   }
 
   function availableSpoons(){ return state?.spoons.filter(s => !s.takenBy) || []; }
@@ -627,7 +641,7 @@
   async function runRevealSequence(){ stopRevealTimer(); await sleep(state?.humanWatching && state?.observerFast ? 120 : 420); for(const id of state.revealOrder){ if(!state || state.phase !== 'reveal') return; if(!state.revealedIds.includes(id)) state.revealedIds.push(id); render(); await sleep(state.humanWatching && state.observerFast ? 180 : 620); } if(!state || state.phase !== 'reveal') return; state.revealDone = true; saveGame(); render(); if(state.humanWatching){ revealTimer = setTimeout(() => continueAfterReveal(), state.observerFast ? 420 : 1500); } }
   function continueAfterReveal(){ if(!state || state.phase !== 'reveal' || !state.revealDone) return; const alive = activePlayers(); if(alive.length <= 1){ finishGame(); return; } const h = human(); if(h?.eliminated && !state.humanWatching){ openModal(els.watchModal); render(); return; } beginNextHand(); }
 
-  function render(){ if(!state){ renderEmptyBoard(); return; } renderHud(); renderSeats(); renderPassPiles(); renderSpoons(); renderHumanPanel(); renderStartControls(); renderRevealControls(); renderScores(); }
+  function render(options={}){ if(!state){ renderEmptyBoard(); return; } renderHud(); renderSeats(); renderPassPiles(); renderSpoons(); renderHumanPanel(options); renderStartControls(); renderRevealControls(); renderScores(); }
   function renderEmptyBoard(){ els.roundChip.textContent='Spoons'; els.dealerChip.textContent='Deck: —'; els.statusChip.textContent='Home'; els.seatLayer.innerHTML=''; if(els.passPileLayer) els.passPileLayer.innerHTML=''; els.spoonCluster.innerHTML=''; els.deckCard.classList.add('emptyBack'); els.deckCard.removeAttribute('data-count'); els.deckLabel.textContent='Deck'; els.humanHand.innerHTML=''; els.drawPileCard.className='backCard emptyBack'; els.drawPileCard.removeAttribute('data-count'); els.drawPileLabel.textContent='Draw'; els.outPileCard.className='backCard emptyBack'; els.handMeta.textContent='Start a game'; els.handStartControls.classList.add('hidden'); els.revealControls.classList.add('hidden'); els.watchControls.classList.remove('open'); els.phaseBanner.classList.add('hidden'); }
   function renderHud(){
     els.roundChip.textContent = `Hand ${state.handNumber || 1}`;
@@ -700,7 +714,7 @@
       const label = 'PASS';
       return `<button class="passPile ${hasCards?'':'empty'} ${humanDrawable?'humanDrawable':''}" id="passpile-${target.id}" data-passpile="${target.id}" type="button" aria-label="${escapeHtml(target.name)} draw pile" style="left:${pos.x}%;top:${pos.y}%"><div class="backCard ${hasCards?'':'emptyBack'}" ${hasCards?`data-count="${count}"`:''}></div>${hasCards?`<span class="passPileCount">${count}</span>`:''}<span class="passPileLabel">${label}</span></button>`;
     }).join('');
-    els.passPileLayer.querySelectorAll('[data-passpile="p0"]').forEach(btn => btn.addEventListener('click', humanDraw));
+    els.passPileLayer.querySelectorAll('[data-passpile="p0"]').forEach(btn => btn.addEventListener('pointerdown', humanDraw, {passive:false}));
   }
   function previousActivePlayer(playerId){
     const players = state?.players?.filter(p => !p.eliminated) || [];
@@ -789,18 +803,21 @@
     }).join('');
     els.spoonCluster.querySelectorAll('[data-spoon]').forEach(btn => btn.addEventListener('click', () => humanTrySpoon(btn.dataset.spoon)));
   }
-  function renderHumanPanel(){
+  function renderHumanPanel(options={}){
+    const preserveHand = !!options.preserveHumanHand;
     const h = human(); const active = !!(h && !h.eliminated && !state.humanWatching && state.phase === 'playing');
     els.humanPanel.classList.toggle('disabled', !active);
     const drawCount = h ? sourceCount(h) : 0;
     els.drawPileCard.className = drawCount ? 'backCard' : 'backCard emptyBack';
     if(drawCount) els.drawPileCard.dataset.count = String(drawCount); else els.drawPileCard.removeAttribute('data-count');
     els.drawPileLabel.textContent = h?.id === state.dealerId && state.deck.length ? 'Deck' : 'Draw';
-    els.drawBtn.disabled = !(active && state.handStarted && !state.pendingReveal && !transient.humanBusy && h.hand.length === 4 && drawCount > 0);
+    els.drawBtn.disabled = !(active && state.handStarted && !state.pendingReveal && h.hand.length === 4 && drawCount > 0);
     els.handMeta.textContent = !h ? 'No player' : h.eliminated ? 'You are out' : state.humanWatching ? 'Watching' : !state.handStarted ? 'Press Start Hand' : state.pendingReveal && h.hand.length === 5 ? 'Discard to reveal' : h.hand.length === 5 ? 'Tap a card to pass' : state.pendingReveal ? 'Hand ending' : 'Tap draw pile';
-    els.humanHand.classList.toggle('canDiscard', active && state.handStarted && h?.hand.length === 5 && !transient.humanBusy);
-    els.humanHand.innerHTML = orderedHand(h?.hand || []).map(c => cardHtml(c,{human:true,pending:h.hand.length===5,placeholder:transient.humanLandingCardId===c.id || transient.humanLeavingCardId===c.id})).join('');
-    els.humanHand.querySelectorAll('[data-cardid]').forEach(card => card.addEventListener('click', () => humanDiscard(card.dataset.cardid)));
+    els.humanHand.classList.toggle('canDiscard', active && state.handStarted && h?.hand.length === 5);
+    if(!preserveHand){
+      els.humanHand.innerHTML = orderedHand(h?.hand || []).map(c => cardHtml(c,{human:true,pending:h.hand.length===5,placeholder:transient.humanLeavingCardId===c.id})).join('');
+      els.humanHand.querySelectorAll('[data-cardid]').forEach(card => card.addEventListener('pointerdown', ev => { ev.preventDefault(); humanDiscard(card.dataset.cardid); }, {passive:false}));
+    }
     const next = h && nextActivePlayer(h.id); const count = next?.incoming?.length || 0;
     els.outPileCard.className = count ? 'backCard' : 'backCard emptyBack';
     if(count) els.outPileCard.dataset.count = String(count); else els.outPileCard.removeAttribute('data-count');
@@ -834,11 +851,11 @@
   function cardRect(id){ const el = els.humanHand.querySelector(`[data-cardid="${CSS.escape(id)}"]`); return cardAnchorRect(el || els.humanHand,48,68); }
   function rectOf(el){ const r = el?.getBoundingClientRect?.() || {left:window.innerWidth/2-24,top:window.innerHeight/2-34,width:48,height:68}; return {left:r.left,top:r.top,width:r.width || 48,height:r.height || 68}; }
   function cardAnchorRect(el, width=48, height=68){ const r = el?.getBoundingClientRect?.() || {left:window.innerWidth/2-width/2,top:window.innerHeight/2-height/2,width,height}; const cx = r.left + (r.width || width)/2; const cy = r.top + (r.height || height)/2; return {left:cx-width/2, top:cy-height/2, width, height}; }
-  function animateCardFlight({card, from, to, fromFace='back', toFace='back', wait=false}){
+  function animateCardFlight({card, from, to, fromFace='back', toFace='back', wait=false, ai=false, human=false}){
     if(!from) from = {left:window.innerWidth/2-24,top:window.innerHeight/2-34,width:48,height:68}; if(!to) to = from;
     from = {...from, width:from.width || 48, height:from.height || 68}; to = {...to, width:to.width || from.width, height:to.height || from.height};
     const dur = moveDuration();
-    const node = document.createElement('div'); node.className = `flightCard ${dur < 160 ? 'fast' : ''}`; node.style.transitionDuration = `${dur}ms`; node.style.width = `${from.width}px`; node.style.height = `${from.height}px`; node.style.setProperty('--flight-card-w', `${from.width}px`); node.style.setProperty('--flight-card-h', `${from.height}px`); node.style.transform = `translate3d(${from.left}px,${from.top}px,0)`;
+    const node = document.createElement('div'); node.className = `flightCard ${ai ? 'aiFlight' : ''} ${human ? 'humanFlight' : ''} ${dur < 160 ? 'fast' : ''}`; node.style.transitionDuration = `${dur}ms`; node.style.width = `${from.width}px`; node.style.height = `${from.height}px`; node.style.setProperty('--flight-card-w', `${from.width}px`); node.style.setProperty('--flight-card-h', `${from.height}px`); node.style.transform = `translate3d(${from.left}px,${from.top}px,0)`;
     const shell = document.createElement('div'); shell.className='flightShell'; shell.innerHTML = fromFace === 'front' ? cardHtml(card) : backHtml(); node.appendChild(shell); els.motionLayer.appendChild(node);
     const finish = () => { node.remove(); };
     requestAnimationFrame(() => {
